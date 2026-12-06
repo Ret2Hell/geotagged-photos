@@ -1,16 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { PhotoMap } from "@/components/map/photo-map";
 import { UploadDialog } from "./upload-dialog";
 import { apiErrorSchema, descriptionSchema } from "@/lib/photos/contracts";
+import { setPhotoDescription } from "@/lib/photos/queries";
 import type { PhotoOverview } from "@/lib/photos/tiles";
 
 export function PhotoWorkspace({ overview }: { overview: PhotoOverview }) {
-    const [descriptions, setDescriptions] = useState<Record<string, string>>(
-        {},
-    );
+    const queryClient = useQueryClient();
     const [pending, setPending] = useState(0);
     const [error, setError] = useState("");
 
@@ -31,10 +31,11 @@ export function PhotoWorkspace({ overview }: { overview: PhotoOverview }) {
                 );
             }
             const generated = descriptionSchema.parse(result);
-            setDescriptions((current) => ({
-                ...current,
-                [generated.id]: generated.description,
-            }));
+            setPhotoDescription(
+                queryClient,
+                generated.id,
+                generated.description,
+            );
         } catch (failure) {
             setError(
                 failure instanceof Error
@@ -48,7 +49,7 @@ export function PhotoWorkspace({ overview }: { overview: PhotoOverview }) {
 
     return (
         <>
-            <PhotoMap overview={overview} descriptions={descriptions} />
+            <PhotoMap overview={overview} />
             <UploadDialog
                 onUploaded={(photoId) => {
                     void generateDescription(photoId);

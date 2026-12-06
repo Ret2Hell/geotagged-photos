@@ -14,12 +14,6 @@ const MapCanvas = dynamic(() => import("./map-canvas"), {
     ),
 });
 
-export function PhotoMap({
-    overview,
-    descriptions,
-}: {
-    overview: PhotoOverview;
-    descriptions: Record<string, string>;
-}) {
-    return <MapCanvas overview={overview} descriptions={descriptions} />;
+export function PhotoMap({ overview }: { overview: PhotoOverview }) {
+    return <MapCanvas overview={overview} />;
 }

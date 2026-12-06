@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import Map, {
     Layer,
     NavigationControl,
@@ -14,6 +15,7 @@ import "mapbox-gl/dist/mapbox-gl.css";
 import { env } from "@/lib/env";
 import { PhotoDetailsDialog } from "@/components/photos/photo-details-dialog";
 import { POINT_ZOOM } from "@/lib/photos/tile-config";
+import { prefetchPhoto } from "@/lib/photos/queries";
 import type { PhotoOverview } from "@/lib/photos/tiles";
 
 const clusters: LayerProps = {
@@ -61,14 +63,10 @@ const points: LayerProps = {
     },
 };
 
-export default function MapCanvas({
-    overview,
-    descriptions,
-}: {
-    overview: PhotoOverview;
-    descriptions: Record<string, string>;
-}) {
+export default function MapCanvas({ overview }: { overview: PhotoOverview }) {
     const mapRef = useRef<MapRef>(null);
+    const queryClient = useQueryClient();
+    const hoveredPhotoId = useRef<string | null>(null);
     const [error, setError] = useState("");
     const [selectedPhotoIds, setSelectedPhotoIds] = useState<string[]>([]);
     const [selectedIndex, setSelectedIndex] = useState(0);
@@ -95,6 +93,25 @@ export default function MapCanvas({
               }
             : { longitude: 0, latitude: 20, zoom: 1.5 },
     );
+
+    // Warm the next photo in a stack so "Next" opens instantly.
+    const nextPhotoId = selectedPhotoIds[selectedIndex + 1];
+    useEffect(() => {
+        if (nextPhotoId) void prefetchPhoto(queryClient, nextPhotoId);
+    }, [nextPhotoId, queryClient]);
+
+    // Start loading a photo as soon as the pointer rests on it.
+    function handleMouseMove(event: MapMouseEvent) {
+        setHovering(Boolean(event.features?.length));
+        const photo = event.features?.find(
+            (feature) => feature.layer?.id === "photo-points",
+        );
+        const id: unknown = photo?.properties?.id;
+        const photoId = typeof id === "string" ? id : null;
+        if (photoId === hoveredPhotoId.current) return;
+        hoveredPhotoId.current = photoId;
+        if (photoId) void prefetchPhoto(queryClient, photoId);
+    }
 
     function handleMapClick(event: MapMouseEvent) {
         const cluster = event.features?.find(
@@ -135,9 +152,7 @@ export default function MapCanvas({
                 style={{ width: "100%", height: "100%" }}
                 interactiveLayerIds={["photo-clusters", "photo-points"]}
                 cursor={hovering ? "pointer" : "grab"}
-                onMouseMove={(event) =>
-                    setHovering(Boolean(event.features?.length))
-                }
+                onMouseMove={handleMouseMove}
                 onMouseLeave={() => setHovering(false)}
                 onClick={handleMapClick}
                 onError={(event) => {
@@ -163,7 +178,6 @@ export default function MapCanvas({
             {selectedPhotoId && (
                 <PhotoDetailsDialog
                     photoId={selectedPhotoId}
-                    generatedDescription={descriptions[selectedPhotoId]}
                     position={selectedIndex}
                     count={selectedPhotoIds.length}
                     onPrevious={() =>
