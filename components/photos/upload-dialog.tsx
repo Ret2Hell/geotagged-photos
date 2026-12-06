@@ -15,15 +15,23 @@ import {
 import { PhotoPond } from "./photo-pond";
 
 export function UploadDialog({
+    onOpen,
     onUploaded,
 }: {
+    onOpen: () => void;
     onUploaded: (photoId: string) => void;
 }) {
     const [open, setOpen] = useState(false);
     const router = useRouter();
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog
+            open={open}
+            onOpenChange={(next) => {
+                if (next) onOpen();
+                setOpen(next);
+            }}
+        >
             <DialogTrigger
                 render={
                     <Button

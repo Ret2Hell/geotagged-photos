@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { Spinner } from "@/components/ui/spinner";
 import type { PhotoOverview } from "@/lib/photos/tiles";
+import type { NewPhoto } from "./map-canvas";
 
 const MapCanvas = dynamic(() => import("./map-canvas"), {
     ssr: false,
@@ -16,6 +17,12 @@ const MapCanvas = dynamic(() => import("./map-canvas"), {
     ),
 });
 
-export function PhotoMap({ overview }: { overview: PhotoOverview }) {
-    return <MapCanvas overview={overview} />;
+export function PhotoMap({
+    overview,
+    newPhotos,
+}: {
+    overview: PhotoOverview;
+    newPhotos: NewPhoto[];
+}) {
+    return <MapCanvas overview={overview} newPhotos={newPhotos} />;
 }

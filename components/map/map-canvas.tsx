@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import Map, {
     Layer,
+    Marker,
     NavigationControl,
     ScaleControl,
     Source,
@@ -54,7 +55,15 @@ function isWorldwide([west, south, east, north]: [
     return east - west > 120 || north - south > 70;
 }
 
-export default function MapCanvas({ overview }: { overview: PhotoOverview }) {
+export type NewPhoto = { id: string; latitude: number; longitude: number };
+
+export default function MapCanvas({
+    overview,
+    newPhotos,
+}: {
+    overview: PhotoOverview;
+    newPhotos: NewPhoto[];
+}) {
     const mapRef = useRef<MapRef>(null);
     const queryClient = useQueryClient();
     const hoveredPhotoId = useRef<string | null>(null);
@@ -92,6 +101,34 @@ export default function MapCanvas({ overview }: { overview: PhotoOverview }) {
                   zoom: globeZoom(),
               },
     );
+
+    // Fly to photos as they finish uploading, close enough to see each one.
+    useEffect(() => {
+        const map = mapRef.current;
+        const [first] = newPhotos;
+        if (!map || !first) return;
+        if (newPhotos.length === 1) {
+            map.flyTo({
+                center: [first.longitude, first.latitude],
+                zoom: POINT_ZOOM,
+                duration: 2500,
+            });
+            return;
+        }
+        const longitudes = newPhotos.map((photo) => photo.longitude);
+        const latitudes = newPhotos.map((photo) => photo.latitude);
+        map.fitBounds(
+            [
+                [Math.min(...longitudes), Math.min(...latitudes)],
+                [Math.max(...longitudes), Math.max(...latitudes)],
+            ],
+            {
+                padding: { top: 96, bottom: 112, left: 72, right: 72 },
+                maxZoom: POINT_ZOOM,
+                duration: 2500,
+            },
+        );
+    }, [newPhotos]);
 
     // Warm the next photo in a stack so "Next" opens instantly.
     const nextPhotoId = selectedPhotoIds[selectedIndex + 1];
@@ -202,6 +239,29 @@ export default function MapCanvas({ overview }: { overview: PhotoOverview }) {
                         <Layer {...clusters} />
                     </Source>
                 )}
+                {newPhotos.map((photo) => (
+                    <Marker
+                        key={photo.id}
+                        longitude={photo.longitude}
+                        latitude={photo.latitude}
+                        anchor="bottom"
+                        onClick={(event) => {
+                            // Don't let the map handle this click as well.
+                            event.originalEvent.stopPropagation();
+                            setSelectedIndex(0);
+                            setSelectedPhotoIds([photo.id]);
+                        }}
+                    >
+                        <button
+                            type="button"
+                            className="new-photo-marker"
+                            aria-label="Open your new photograph"
+                        >
+                            <span className="new-photo-tag">New</span>
+                            <span className="new-photo-dot" />
+                        </button>
+                    </Marker>
+                ))}
             </Map>
             {selectedPhotoId && (
                 <PhotoDetailsDialog

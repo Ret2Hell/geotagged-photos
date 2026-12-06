@@ -277,3 +277,70 @@ progress.spinner:indeterminate::-moz-progress-bar {
         --arc-end: 363deg;
     }
 }
+
+/* A just-uploaded photo: a "New" tag over a pulsing dot. The marker's
+   bottom is anchored on the photo, so the dot sits on its spot. */
+.new-photo-marker {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    background: none;
+    border: 0;
+    cursor: pointer;
+
+    &:focus-visible {
+        outline: none;
+
+        & .new-photo-tag {
+            outline: 2px solid var(--ring);
+            outline-offset: 2px;
+        }
+    }
+}
+
+.new-photo-tag {
+    @apply bg-foreground text-background rounded-full px-2 py-0.5 text-xs font-semibold shadow-md;
+}
+
+.new-photo-dot {
+    position: relative;
+    width: 20px;
+    height: 20px;
+    /* Half the dot below the anchor point, centring it on the photo. */
+    margin-bottom: -10px;
+    border-radius: 50%;
+    background: #0d9488;
+    border: 3px solid #ffffff;
+    box-shadow: 0 1.5px 6px rgb(4 47 46 / 0.45);
+
+    &::before {
+        content: "";
+        position: absolute;
+        inset: -3px;
+        z-index: -1;
+        border-radius: 50%;
+        background: #0d9488;
+        animation: new-photo-pulse 1.6s ease-out infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        &::before {
+            animation: none;
+            scale: 1.8;
+            opacity: 0.3;
+        }
+    }
+}
+
+@keyframes new-photo-pulse {
+    from {
+        scale: 1;
+        opacity: 0.6;
+    }
+    to {
+        scale: 3;
+        opacity: 0;
+    }
+}
