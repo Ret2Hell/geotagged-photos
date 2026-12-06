@@ -11,8 +11,8 @@ export const env = createEnv({
         AWS_ACCESS_KEY_ID: z.string().trim().min(1),
         AWS_SECRET_ACCESS_KEY: z.string().trim().min(1),
         NEON_STORAGE_BUCKET: z.string().trim().min(1).max(255),
-        CEREBRAS_API_KEY: z.string().trim().min(1),
-        GOOGLE_GENERATIVE_AI_API_KEY: z.string().trim().min(1),
+        CEREBRAS_API_KEY: z.string().trim().min(1).optional(),
+        GOOGLE_GENERATIVE_AI_API_KEY: z.string().trim().min(1).optional(),
         NODE_ENV: z
             .enum(["development", "production", "test"])
             .default("development"),

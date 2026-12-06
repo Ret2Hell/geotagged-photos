@@ -4,7 +4,7 @@ Upload geotagged photographs, generate descriptions with AI, explore them on a m
 
 ## Setup
 
-Requires [mise](https://mise.jdx.dev/), a Neon project with Auth and a **private** Object Storage bucket, a Mapbox public token, a Cerebras API key with access to `qwen-3.8-27b`, and a Google Gemini API key with access to `gemini-3.5-flash-lite` (the fallback).
+Requires [mise](https://mise.jdx.dev/), a Neon project with Auth and a **private** Object Storage bucket, and a Mapbox public token. AI descriptions are optional: set a Cerebras API key with access to `qwen-3.8-27b`, a Google Gemini API key with access to `gemini-3.5-flash-lite`, or both (Cerebras is tried first, then Gemini).
 
 ### Run locally
 
@@ -17,7 +17,7 @@ mise run install
 cp .env.example .env.local
 ```
 
-Fill in every variable in `.env.local` using `.env.example`:
+Fill in the variables in `.env.local` using `.env.example` (the AI keys are optional):
 
 - Use database, Auth, and storage credentials from the **same Neon branch**. Enable email/password authentication before running migrations.
 - Generate `NEON_AUTH_COOKIE_SECRET` with `openssl rand -base64 32`.

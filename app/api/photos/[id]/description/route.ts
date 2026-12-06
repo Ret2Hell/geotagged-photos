@@ -6,7 +6,10 @@ import { z } from "zod";
 import { db } from "@/db";
 import { photos } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
-import { describePhoto } from "@/lib/ai/describe-photo";
+import {
+    describePhoto,
+    isPhotoDescriptionEnabled,
+} from "@/lib/ai/describe-photo";
 import { env } from "@/lib/env";
 import { storage } from "@/lib/storage/client";
 import { MAX_PHOTO_BYTES } from "@/lib/photos/validation";
@@ -57,6 +60,15 @@ export async function POST(
             return Response.json(
                 { id: photo.id, description: photo.aiDescription },
                 { headers: { "Cache-Control": "private, no-store" } },
+            );
+        }
+
+        if (!isPhotoDescriptionEnabled) {
+            return Response.json(
+                {
+                    error: "AI descriptions are turned off because no AI API key is configured. Your photograph is still saved.",
+                },
+                { status: 503 },
             );
         }
 
