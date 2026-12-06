@@ -31,7 +31,7 @@ mise run hooks
 mise run dev
 ```
 
-`db:migrate` creates the application tables and user references in the configured database. Open [localhost:3000](http://localhost:3000), create an account, and sign in. Upload a GPS-tagged JPEG up to 50 MB to try the map, descriptions, and comments.
+`db:migrate` enables PostGIS and creates the application tables and user references in the configured database. Open [localhost:3000](http://localhost:3000), create an account, and sign in. Upload a GPS-tagged JPEG up to 50 MB to try the map, descriptions, and comments.
 
 ### Checks and deployment
 
@@ -82,9 +82,9 @@ flowchart TB
 | Web interface                         | Lets users sign in, upload photographs, select photos on the map, and read or write comments. Reads GPS, then uploads the original JPEG straight to storage with progress and cancel. |
 | Next.js backend                       | Verifies sessions, issues presigned upload URLs, turns uploads into rotated, metadata-free display copies, saves records, generates signed image URLs, and requests AI descriptions.  |
 | Neon Auth                             | Manages user accounts and sessions through managed Better Auth.                                                                                                                       |
-| Neon PostgreSQL                       | Stores photo coordinates, captions, object keys, AI descriptions, and comments.                                                                                                       |
+| Neon PostgreSQL                       | Stores photo coordinates, captions, object keys, AI descriptions, and comments. PostGIS indexes photo locations and builds the map's clustered vector tiles.                          |
 | Neon Object Storage                   | Stores the image files in a private bucket; accepts uploads and serves selected images through short-lived presigned URLs.                                                            |
-| Mapbox                                | Supplies map styles and tiles; Mapbox GL JS renders the interactive map and clusters photo locations in the browser.                                                                  |
+| Mapbox                                | Supplies map styles and base tiles; Mapbox GL JS renders the interactive map and loads photo tiles from the backend for the visible area.                                             |
 | Cerebras and Gemini via Vercel AI SDK | Generates image descriptions for the backend to store; Gemini answers when Cerebras fails or times out.                                                                               |
 
 ## Data model
@@ -155,7 +155,8 @@ sequenceDiagram
     App->>Storage: Save display copy, delete original
     App->>DB: Save photo, remove pending upload
     App-->>Browser: Upload successful
-    Browser->>App: Refresh lightweight map locations
+    Browser->>App: Refresh photo count, bounds, and tile version
+    Browser->>App: Reload photo tiles for the visible area
     Browser->>App: Request description for uploaded photo
     App->>App: Verify session and photo ownership
     App->>AI: Describe stored image via Vercel AI SDK (Cerebras, then Gemini on failure)
@@ -175,14 +176,14 @@ sequenceDiagram
 
 ## Performance
 
-- **10,000 locations:** use a GeoJSON source, WebGL layers, and native clustering—not thousands of React markers. Fetch images/comments only on selection. Validate rendering with synthetic points, clearly separate from real photos.
+- **50,000 locations:** the map loads photos as vector tiles from `/api/tiles/{z}/{x}/{y}`, built by PostGIS (`ST_AsMVT`) using a GiST index on a generated Web Mercator column. Below zoom 15, photos are grouped on a grid of about 50 px per tile; from zoom 15 they're sent one by one. Mapbox fetches only visible tiles and caches them; the tile URL carries a version that changes when photos are added. Images and comments are fetched only on selection.
 
 ## Known limitations
 
 - **Uploads:** GPS-tagged JPEGs only, up to 50 MB. The server keeps a display copy of at most 2048 pixels per side with all metadata removed; full-resolution originals are not retained. A failed upload restarts from the beginning.
 - **Visibility:** All authenticated users can view shared photos and comments; there are no per-photo privacy controls.
 - **AI descriptions:** May be inaccurate or unavailable due to API errors, quotas, or timeouts. Generation is best-effort, without durable background jobs or automatic retries.
-- **Scale:** All photo locations are loaded at once. Clustering is implemented, but viewport queries and the 10,000-point benchmark are not.
+- **Scale:** Designed for up to 50,000 photos, but not benchmarked at that size. Clusters are grid-based, so photos near a tile edge can form two neighbouring clusters, and clicking a cluster zooms in rather than listing its photos.
 - **Quality assurance:** No automated test suite or CI pipeline is configured; verification currently relies on manual checks and local lint, typecheck, and build commands.
 
 ## Time estimate
