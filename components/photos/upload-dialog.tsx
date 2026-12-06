@@ -8,13 +8,11 @@ import { Button } from "@/components/ui/button";
 import {
     Dialog,
     DialogContent,
-    DialogDescription,
     DialogHeader,
     DialogTitle,
     DialogTrigger,
 } from "@/components/ui/dialog";
-import { MAX_UPLOAD_MEGABYTES } from "@/lib/photos/read-photo";
-import { UploadForm } from "./upload-form";
+import { PhotoPond } from "./photo-pond";
 
 export function UploadDialog({
     onUploaded,
@@ -44,18 +42,14 @@ export function UploadDialog({
             </DialogTrigger>
             <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
                 <DialogHeader>
-                    <DialogTitle>Upload a photograph</DialogTitle>
-                    <DialogDescription id="photo-help">
-                        Choose a JPEG with GPS metadata, up to{" "}
-                        {MAX_UPLOAD_MEGABYTES} MB.
-                    </DialogDescription>
+                    <DialogTitle>Upload photographs</DialogTitle>
                 </DialogHeader>
-                <UploadForm
+                <PhotoPond
                     onUploaded={(photoId) => {
-                        setOpen(false);
                         router.refresh();
                         onUploaded(photoId);
                     }}
+                    onAllUploaded={() => setOpen(false)}
                 />
             </DialogContent>
         </Dialog>
