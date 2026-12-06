@@ -16,9 +16,8 @@ export async function GET(
 ) {
     await connection();
     try {
-        const { data: session, error } = await auth.getSession({
-            query: { disableCookieCache: "true" },
-        });
+        // Reads use the session cookie cache; writes check the session fresh.
+        const { data: session, error } = await auth.getSession();
         if (error)
             return Response.json(
                 { error: "Unable to verify your session. Please try again." },

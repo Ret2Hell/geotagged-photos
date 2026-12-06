@@ -7,14 +7,11 @@ import { auth } from "@/lib/auth/server";
 
 async function SessionActions() {
     await connection();
-    const result = await auth
-        .getSession({
-            query: { disableCookieCache: "true" },
-        })
-        .catch((error: unknown) => {
-            unstable_rethrow(error);
-            return null;
-        });
+    // Uses the signed session cookie cache that proxy.ts keeps fresh.
+    const result = await auth.getSession().catch((error: unknown) => {
+        unstable_rethrow(error);
+        return null;
+    });
 
     if (!result || result.error) {
         return (

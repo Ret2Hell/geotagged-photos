@@ -18,6 +18,13 @@ import { POINT_ZOOM } from "@/lib/photos/tile-config";
 import { prefetchPhoto } from "@/lib/photos/queries";
 import type { PhotoOverview } from "@/lib/photos/tiles";
 
+declare global {
+    interface Window {
+        // Set only with `?benchmark` in the URL, for `pn bench:map`.
+        benchmarkMap?: MapRef["getMap"] extends () => infer M ? M : never;
+    }
+}
+
 const clusters: LayerProps = {
     id: "photo-clusters",
     type: "circle",
@@ -155,6 +162,14 @@ export default function MapCanvas({ overview }: { overview: PhotoOverview }) {
                 onMouseMove={handleMouseMove}
                 onMouseLeave={() => setHovering(false)}
                 onClick={handleMapClick}
+                onLoad={(event) => {
+                    if (
+                        new URLSearchParams(window.location.search).has(
+                            "benchmark",
+                        )
+                    )
+                        window.benchmarkMap = event.target;
+                }}
                 onError={(event) => {
                     const message =
                         event.error.message || "An unknown map error occurred.";

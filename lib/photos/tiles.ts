@@ -12,9 +12,9 @@ const WORLD_SIZE = 40_075_016.685_578_49;
 
 export type TileCoordinates = { z: number; x: number; y: number };
 
-// Builds one Mapbox Vector Tile with a "photos" layer. Single photos carry
+// SQL for one Mapbox Vector Tile with a "photos" layer. Single photos carry
 // their `id`; clusters carry `point_count` and `point_count_abbreviated`.
-export async function getPhotoTile({ z, x, y }: TileCoordinates) {
+export function photoTileQuery({ z, x, y }: TileCoordinates) {
     const tileSize = WORLD_SIZE / 2 ** z;
     const minX = -WORLD_SIZE / 2 + x * tileSize;
     const minY = WORLD_SIZE / 2 - (y + 1) * tileSize;
@@ -25,7 +25,7 @@ export async function getPhotoTile({ z, x, y }: TileCoordinates) {
             ? sql`id`
             : sql`floor((ST_X(location) - ${minX}) / ${cellSize}), floor((ST_Y(location) - ${minY}) / ${cellSize})`;
 
-    const result = await db.execute<{ tile: Uint8Array | null }>(sql`
+    return sql`
         WITH groups AS (
             SELECT
                 count(*)::int AS total,
@@ -49,8 +49,13 @@ export async function getPhotoTile({ z, x, y }: TileCoordinates) {
                 ST_AsMVTGeom(position, ST_TileEnvelope(${z}, ${x}, ${y}), ${EXTENT}, 0) AS geom
             FROM groups
         ) AS features
-    `);
+    `;
+}
 
+export async function getPhotoTile(coordinates: TileCoordinates) {
+    const result = await db.execute<{ tile: Uint8Array | null }>(
+        photoTileQuery(coordinates),
+    );
     const tile = result.rows[0]?.tile;
     return tile ? new Uint8Array(tile) : new Uint8Array();
 }
