@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import type { PhotoLocations } from "@/lib/photos/locations";
+import type { PhotoOverview } from "@/lib/photos/tiles";
 
 const MapCanvas = dynamic(() => import("./map-canvas"), {
     ssr: false,
@@ -15,11 +15,11 @@ const MapCanvas = dynamic(() => import("./map-canvas"), {
 });
 
 export function PhotoMap({
-    data,
+    overview,
     descriptions,
 }: {
-    data: PhotoLocations;
+    overview: PhotoOverview;
     descriptions: Record<string, string>;
 }) {
-    return <MapCanvas data={data} descriptions={descriptions} />;
+    return <MapCanvas overview={overview} descriptions={descriptions} />;
 }
