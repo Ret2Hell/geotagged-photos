@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-    title: "GeoTagged Photos",
+    title: { default: "Hylight", template: "%s · Hylight" },
     description: "Explore geotagged photographs on an interactive map.",
 };
 
