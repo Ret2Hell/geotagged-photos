@@ -1,13 +1,24 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+    useRef,
+    useState,
+    type FormEvent,
+    type KeyboardEvent,
+    type ReactNode,
+} from "react";
 import {
     useInfiniteQuery,
     useMutation,
     useQueryClient,
 } from "@tanstack/react-query";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Comment01Icon, SentIcon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { UserAvatar } from "@/components/user-avatar";
+import { formatDateTime, formatRelativeTime } from "@/lib/format";
 import { apiErrorSchema, commentSchema } from "@/lib/photos/contracts";
 import { addComment, commentsQuery } from "@/lib/photos/queries";
 
@@ -29,7 +40,15 @@ async function postComment(photoId: string, body: string) {
     return commentSchema.parse(result);
 }
 
-export function PhotoComments({ photoId }: { photoId: string }) {
+// The side panel of the photo dialog: `children` (the photo's details) and the
+// comments scroll together, with the comment box pinned at the bottom.
+export function PhotoComments({
+    photoId,
+    children,
+}: {
+    photoId: string;
+    children?: ReactNode;
+}) {
     const queryClient = useQueryClient();
     const {
         data,
@@ -40,131 +59,188 @@ export function PhotoComments({ photoId }: { photoId: string }) {
         isFetchingNextPage,
     } = useInfiniteQuery(commentsQuery(photoId));
     const [body, setBody] = useState("");
+    const scrollRef = useRef<HTMLDivElement>(null);
+    const formRef = useRef<HTMLFormElement>(null);
     const post = useMutation({
         mutationFn: (text: string) => postComment(photoId, text),
         onSuccess: (comment) => {
             addComment(queryClient, photoId, comment);
             setBody("");
+            // Show the comment just posted, after React renders it.
+            requestAnimationFrame(() => {
+                const container = scrollRef.current;
+                if (container)
+                    container.scrollTo({
+                        top: container.scrollHeight,
+                        behavior: "smooth",
+                    });
+            });
         },
     });
-    const scrollRef = useRef<HTMLDivElement>(null);
 
     // Pages run newest to oldest; each page is oldest first.
     const comments = data?.pages.toReversed().flatMap((page) => page.comments);
-    const newestId = comments?.at(-1)?.id;
-
-    // Jump to the newest comment, but not when earlier ones are loaded.
-    useEffect(() => {
-        const container = scrollRef.current;
-        if (container && newestId) container.scrollTop = container.scrollHeight;
-    }, [newestId]);
+    const canPost = body.trim().length > 0 && !post.isPending;
 
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!post.isPending) post.mutate(body);
+        if (canPost) post.mutate(body);
+    }
+
+    // Enter posts and Shift+Enter starts a new line; Enter that confirms an
+    // IME composition (keyCode 229 covers Safari) is left alone.
+    function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+        if (event.key !== "Enter" || event.shiftKey) return;
+        event.preventDefault();
+        // oxlint-disable-next-line typescript/no-deprecated
+        if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+        formRef.current?.requestSubmit();
     }
 
     return (
         <section
             aria-labelledby="comments-title"
-            className="flex h-[28rem] min-h-0 min-w-0 flex-col border-t md:h-full md:border-t-0 md:border-l"
+            className="flex min-h-0 min-w-0 flex-1 flex-col md:border-l"
         >
-            <header className="shrink-0 border-b px-5 py-4 sm:px-6">
-                <h2 id="comments-title" className="font-semibold">
-                    Comments
-                </h2>
-            </header>
-            <div
-                ref={scrollRef}
-                className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-6"
-            >
-                {isPending && (
-                    <output className="text-muted-foreground text-sm">
-                        Loading comments…
-                    </output>
-                )}
-                {loadError && !data && (
-                    <p role="alert" className="text-destructive text-sm">
-                        {loadError.message}
-                    </p>
-                )}
-                {comments?.length === 0 && (
-                    <p className="text-muted-foreground text-sm">
-                        No comments yet. Start the discussion.
-                    </p>
-                )}
-                {hasNextPage && (
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="mb-4 w-full"
-                        disabled={isFetchingNextPage}
-                        onClick={() => void fetchNextPage()}
+            <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+                {children}
+                <div className="border-t px-5 pt-5 pb-6 sm:px-6">
+                    <h2
+                        id="comments-title"
+                        className="mb-4 flex items-baseline gap-2 font-semibold"
                     >
-                        {isFetchingNextPage
-                            ? "Loading…"
-                            : "Show earlier comments"}
-                    </Button>
-                )}
-                <ul
-                    className="space-y-4"
-                    aria-live="polite"
-                    aria-relevant="additions"
-                >
-                    {comments?.map((comment) => (
-                        <li key={comment.id} className="space-y-2">
-                            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                                <span className="text-sm font-medium">
-                                    {comment.authorName || "Unknown user"}
-                                </span>
-                                <time
-                                    dateTime={comment.createdAt}
-                                    className="text-muted-foreground text-xs"
-                                >
-                                    {new Date(
-                                        comment.createdAt,
-                                    ).toLocaleString()}
-                                </time>
-                            </div>
-                            <p className="bg-muted/50 rounded-2xl p-3 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">
-                                {comment.body}
+                        Comments
+                        {comments && comments.length > 0 && (
+                            <span className="text-muted-foreground text-sm font-normal tabular-nums">
+                                {comments.length}
+                                {hasNextPage ? "+" : ""}
+                            </span>
+                        )}
+                    </h2>
+                    {isPending && (
+                        <output className="text-muted-foreground flex items-center gap-2 text-sm">
+                            <Spinner className="[--size:1rem]" />
+                            Loading comments…
+                        </output>
+                    )}
+                    {loadError && !data && (
+                        <p role="alert" className="text-destructive text-sm">
+                            {loadError.message}
+                        </p>
+                    )}
+                    {comments?.length === 0 && (
+                        <div className="text-muted-foreground flex flex-col items-center gap-2 rounded-2xl border border-dashed px-6 py-8 text-center text-sm">
+                            <HugeiconsIcon
+                                icon={Comment01Icon}
+                                className="size-6"
+                                aria-hidden="true"
+                            />
+                            <p className="text-foreground font-medium">
+                                No comments yet
                             </p>
-                        </li>
-                    ))}
-                </ul>
+                            <p>
+                                Be the first to say something about this place.
+                            </p>
+                        </div>
+                    )}
+                    {hasNextPage && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="mb-4 w-full"
+                            disabled={isFetchingNextPage}
+                            onClick={() => void fetchNextPage()}
+                        >
+                            {isFetchingNextPage
+                                ? "Loading…"
+                                : "Show earlier comments"}
+                        </Button>
+                    )}
+                    <ul
+                        className="space-y-5"
+                        aria-live="polite"
+                        aria-relevant="additions"
+                    >
+                        {comments?.map((comment) => {
+                            const author = comment.authorName || "Unknown user";
+                            return (
+                                <li key={comment.id} className="flex gap-3">
+                                    <UserAvatar name={author} />
+                                    <div className="min-w-0 flex-1 space-y-1">
+                                        <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                                            <span className="font-medium">
+                                                {author}
+                                            </span>
+                                            <time
+                                                dateTime={comment.createdAt}
+                                                title={formatDateTime(
+                                                    comment.createdAt,
+                                                )}
+                                                className="text-muted-foreground text-xs"
+                                            >
+                                                {formatRelativeTime(
+                                                    comment.createdAt,
+                                                )}
+                                            </time>
+                                        </p>
+                                        <p className="text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">
+                                            {comment.body}
+                                        </p>
+                                    </div>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </div>
             </div>
             <form
+                ref={formRef}
                 onSubmit={submit}
-                className="bg-background shrink-0 space-y-3 border-t p-5 sm:p-6"
+                className="bg-background shrink-0 space-y-2 border-t p-3 sm:p-4"
             >
                 <label htmlFor="comment-body" className="sr-only">
                     Add a comment
                 </label>
-                <Textarea
-                    id="comment-body"
-                    name="body"
-                    value={body}
-                    onChange={(event) => setBody(event.target.value)}
-                    maxLength={2000}
-                    required
-                    disabled={post.isPending}
-                    rows={3}
-                    placeholder="Write a comment…"
-                    className="max-h-32 overflow-y-auto"
-                />
+                <div className="relative">
+                    <Textarea
+                        id="comment-body"
+                        name="body"
+                        value={body}
+                        onChange={(event) => setBody(event.target.value)}
+                        onKeyDown={handleKeyDown}
+                        maxLength={2000}
+                        required
+                        rows={1}
+                        placeholder="Add a comment…"
+                        aria-describedby="comment-hint"
+                        className="max-h-40 min-h-11 py-2.5 pr-12 pl-4"
+                    />
+                    <Button
+                        type="submit"
+                        size="icon-sm"
+                        aria-label="Post comment"
+                        disabled={!canPost}
+                        className="absolute right-1.5 bottom-1.5 rounded-full"
+                    >
+                        {post.isPending ? (
+                            <Spinner
+                                label="Posting"
+                                className="[--size:1rem] [--spinner-color:currentColor]"
+                            />
+                        ) : (
+                            <HugeiconsIcon icon={SentIcon} strokeWidth={2} />
+                        )}
+                    </Button>
+                </div>
+                <p id="comment-hint" className="sr-only">
+                    Press Enter to post, Shift+Enter for a new line.
+                </p>
                 {post.error && (
-                    <p role="alert" className="text-destructive text-sm">
+                    <p role="alert" className="text-destructive px-1 text-sm">
                         {post.error.message}
                     </p>
                 )}
-                <Button
-                    type="submit"
-                    className="w-full"
-                    disabled={post.isPending || !body.trim()}
-                >
-                    {post.isPending ? "Posting…" : "Post comment"}
-                </Button>
             </form>
         </section>
     );

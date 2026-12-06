@@ -1,3 +1,6 @@
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Tick02Icon } from "@hugeicons/core-free-icons";
+
 export function PasswordRequirements({ password }: { password: string }) {
     const requirements = [
         {
@@ -17,7 +20,7 @@ export function PasswordRequirements({ password }: { password: string }) {
         <section
             id="password-hint"
             aria-label="Password requirements"
-            className="bg-muted/40 space-y-3 rounded-lg border p-3"
+            className="bg-muted/40 rounded-2xl px-4 py-3"
         >
             <ul className="space-y-2 text-xs">
                 {requirements.map(({ label, met }) => (
@@ -27,9 +30,15 @@ export function PasswordRequirements({ password }: { password: string }) {
                     >
                         <span
                             aria-hidden="true"
-                            className="flex size-4 shrink-0 items-center justify-center font-semibold"
+                            className={`flex size-4 shrink-0 items-center justify-center rounded-full transition-colors ${met ? "bg-primary text-primary-foreground" : "border-muted-foreground/40 border"}`}
                         >
-                            {met ? "✓" : "○"}
+                            {met && (
+                                <HugeiconsIcon
+                                    icon={Tick02Icon}
+                                    strokeWidth={3}
+                                    className="size-2.5"
+                                />
+                            )}
                         </span>
                         <span>
                             {label}
