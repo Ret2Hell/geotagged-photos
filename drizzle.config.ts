@@ -11,5 +11,4 @@ export default defineConfig({
     dbCredentials: { url: env.DATABASE_URL },
     // Do not introspect or push changes to Neon Auth-managed schemas.
     schemaFilter: ["public"],
-    strict: true,
 });

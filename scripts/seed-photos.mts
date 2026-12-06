@@ -80,7 +80,7 @@ const { values } = parseArgs({
     },
 });
 
-const db = drizzle(neon(env.DATABASE_URL));
+const db = drizzle({ client: neon(env.DATABASE_URL) });
 
 if (values.clean) {
     // Rows first, so no photo is left pointing at a deleted image. Images are
