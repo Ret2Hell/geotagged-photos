@@ -100,6 +100,23 @@ The page summary query (count, bounds and tile version over all rows) takes 9 ms
 - **Opening a photo takes about 0.5 s,** covering the photo details request (session check, database, signed URL) and the image download from storage. Hover preloading usually hides part of this for a real user; the benchmark clicks immediately, so it measures the slow path.
 - **Memory stays modest** at 81–112 MB of JavaScript heap after the whole scenario.
 
+## Session cookie cache
+
+Session checks used to call Neon Auth over the network on every page load (twice: page and header) and every API read. Now `proxy.ts` runs Neon Auth's middleware, which verifies a signed session cookie locally and renews it once its 60-second lifetime ends, and reads (the page, header, photo details, comments list and tiles) use that cache. Writes (comments, descriptions, uploads) still check the session fresh.
+
+Measured with `pn bench:map`, three runs each, against a production build:
+
+| Metric                             | Before (median) | After (median) |      Runs after |
+| ---------------------------------- | --------------: | -------------: | --------------: |
+| Page fully streamed (ms)           |             178 |             93 |     93, 210, 59 |
+| Click photo until image shown (ms) |             406 |            230 |   403, 230, 214 |
+| Load until map drawn (ms)          |             827 |            896 | 896, 1,300, 812 |
+
+- Page streaming and opening a photo roughly halve; the remaining time is the database query, the signed image URL and the image download.
+- The slower single runs (210 ms page, 403 ms photo) line up with the cookie being renewed, which costs network calls once a minute per user.
+- Load until the map is drawn doesn't change: it's dominated by loading the map library, Mapbox's style and base map tiles.
+- Earlier baseline runs measured 387–520 ms to open a photo, so the before figure varies by about ±70 ms between runs.
+
 ## Limitations
 
 - Not measured: Vercel-to-Neon latency, many users at once, and slower devices such as phones; the rendering machine has a recent integrated GPU and a 120 Hz display.
