@@ -177,13 +177,14 @@ sequenceDiagram
 ## Performance
 
 - **50,000 locations:** the map loads photos as vector tiles from `/api/tiles/{z}/{x}/{y}`, built by PostGIS (`ST_AsMVT`) using a GiST index on a generated Web Mercator column. Below zoom 15, photos are grouped on a grid of about 50 px per tile; from zoom 15 they're sent one by one. Mapbox fetches only visible tiles and caches them; the tile URL carries a version that changes when photos are added. Images and comments are fetched only on selection.
+- **Benchmarks:** with 50,000 seeded photos, tiles return in 50–95 ms from a developer machine (1–4 ms in the database for most tiles) and the map holds 120 frames per second while flying, panning and zooming. See [docs/benchmarks/map-performance.md](docs/benchmarks/map-performance.md) for the results and how to reproduce them with `pn db:seed`, `pn bench:tiles` and `pn bench:map`.
 
 ## Known limitations
 
 - **Uploads:** GPS-tagged JPEGs only, up to 50 MB. The server keeps a display copy of at most 2048 pixels per side with all metadata removed; full-resolution originals are not retained. A failed upload restarts from the beginning.
 - **Visibility:** All authenticated users can view shared photos and comments; there are no per-photo privacy controls.
 - **AI descriptions:** May be inaccurate or unavailable due to API errors, quotas, or timeouts. Generation is best-effort, without durable background jobs or automatic retries.
-- **Scale:** Designed for up to 50,000 photos, but not benchmarked at that size. Clusters are grid-based, so photos near a tile edge can form two neighbouring clusters, and clicking a cluster zooms in rather than listing its photos.
+- **Scale:** Designed for and benchmarked at 50,000 photos, from a single developer machine; production latency and many concurrent users are not measured. Clusters are grid-based, so photos near a tile edge can form two neighbouring clusters, and clicking a cluster zooms in rather than listing its photos.
 - **Quality assurance:** No automated test suite or CI pipeline is configured; verification currently relies on manual checks and local lint, typecheck, and build commands.
 
 ## Time estimate
