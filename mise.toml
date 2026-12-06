@@ -72,6 +72,10 @@ run = "pn run db:seed"
 description = "Time map tiles at every zoom around the busiest area"
 run = "pn run bench:tiles"
 
+[tasks."bench:map"]
+description = "Measure map rendering in Chromium (needs BENCH_EMAIL and BENCH_PASSWORD and a running app)"
+run = "pn run bench:map"
+
 [tasks."db:generate"]
 description = "Generate SQL migrations from the application schema"
 run = "pn run db:generate"
