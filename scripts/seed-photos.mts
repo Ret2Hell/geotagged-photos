@@ -16,14 +16,10 @@ import { photos } from "../db/schema.ts";
 import { env } from "../lib/env.ts";
 import { storage } from "../lib/storage/client.ts";
 
-// Seeds fake photos for load testing the map, or removes them with --clean.
-// Each row gets its own small placeholder image (object keys must be unique);
-// rows and images all live under SEED_PREFIX.
 const SEED_PREFIX = "seed/";
 const BATCH_SIZE = 1000;
 const UPLOAD_CONCURRENCY = 32;
 
-// Runs `task` for every item, at most `limit` at a time.
 async function forEachLimited<T>(
     items: T[],
     limit: number,
@@ -45,7 +41,6 @@ async function deleteSeedImages() {
     let deleted = 0;
     let token: string | undefined;
     do {
-        // Listing is paged, so pages are fetched one after another.
         // oxlint-disable-next-line no-await-in-loop
         const page = await storage.send(
             new ListObjectsV2Command({
@@ -83,8 +78,6 @@ const { values } = parseArgs({
 const db = drizzle({ client: neon(env.DATABASE_URL) });
 
 if (values.clean) {
-    // Rows first, so no photo is left pointing at a deleted image. Images are
-    // found by prefix, so rerunning finishes an interrupted cleanup.
     const deleted = await db
         .delete(photos)
         .where(like(photos.objectKey, `${SEED_PREFIX}%`))
@@ -102,7 +95,6 @@ if (!Number.isInteger(count) || count <= 0) {
     process.exit(1);
 }
 
-// Seeded photos belong to the user who owns the most photos, or the first user.
 const owners = await db.execute<{ id: string }>(sql`
     SELECT u.id::text AS id
     FROM neon_auth."user" u
@@ -117,7 +109,6 @@ if (!ownerId) {
     process.exit(1);
 }
 
-// Deterministic random numbers, so every run produces the same layout.
 let state = 0x9e_37_79_b9;
 function random() {
     state = (state + 0x6d_2b_79_f5) | 0;
@@ -134,7 +125,6 @@ function gaussian() {
 const clamp = (value: number, min: number, max: number) =>
     Math.min(max, Math.max(min, value));
 
-// [longitude, latitude] of places photos cluster around.
 const CITIES: [number, number][] = [
     [-0.1276, 51.5072],
     [2.3522, 48.8566],
@@ -169,20 +159,16 @@ const CITIES: [number, number][] = [
     [-58.3816, -34.6037],
     [-77.0428, -12.0464],
 ];
-// One very dense spot, where most of the load is.
 const HOTSPOT: [number, number] = [6.7717, 48.8744];
 
 function nextLocation(index: number): [number, number] {
     const share = index / count;
-    // 10%: hotspot within a few kilometres.
     if (share < 0.1)
         return [
             HOTSPOT[0] + gaussian() * 0.02,
             HOTSPOT[1] + gaussian() * 0.015,
         ];
-    // 5%: anywhere in the world.
     if (share < 0.15) return [random() * 360 - 180, random() * 160 - 80];
-    // The rest: around a city, from the centre to the outskirts.
     const [longitude, latitude] = CITIES[
         Math.floor(random() * CITIES.length)
     ] ?? [0, 0];
@@ -190,7 +176,6 @@ function nextLocation(index: number): [number, number] {
     return [longitude + gaussian() * spread, latitude + gaussian() * spread];
 }
 
-// A few placeholder images, so photos open with something to show.
 const COLORS = [
     "#0f766e",
     "#1d4ed8",
@@ -230,7 +215,6 @@ let stacked: [number, number] | null = null;
 
 function nextPhoto(index: number) {
     let [longitude, latitude] = nextLocation(index);
-    // Every 1,000th photo starts a stack of 4 taken at exactly the same spot.
     if (index % 1000 < 4 && index >= 1000) {
         if (index % 1000 === 0) stacked = [longitude, latitude];
         if (stacked) [longitude, latitude] = stacked;
@@ -261,8 +245,6 @@ for (let offset = 0; offset < count; offset += BATCH_SIZE) {
         { length: Math.min(BATCH_SIZE, count - offset) },
         (_, index) => nextPhoto(offset + index),
     );
-    // Images go up before their rows, so every saved photo has an image.
-    // Batches run one after another to keep the load on Neon steady.
     // oxlint-disable-next-line no-await-in-loop
     await forEachLimited(batch, UPLOAD_CONCURRENCY, ({ row, body }) =>
         storage.send(
@@ -280,7 +262,6 @@ for (let offset = 0; offset < count; offset += BATCH_SIZE) {
         `\rInserted ${offset + batch.length} of ${count} photos`,
     );
 }
-// Refresh planner statistics so tile queries use the spatial index.
 await db.execute(sql`ANALYZE photos`);
 console.log(
     `\nDone in ${((performance.now() - started) / 1000).toFixed(1)} s. Remove them with: pn db:seed --clean`,

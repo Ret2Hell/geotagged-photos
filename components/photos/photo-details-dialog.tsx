@@ -42,7 +42,6 @@ function PhotoStage({
     onRetry: () => void;
     navigation: StackNavigation;
 }) {
-    // Remember which link failed or loaded, so a refetched link starts over.
     const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
     const [loadedImageUrl, setLoadedImageUrl] = useState<string | null>(null);
     const imageError = photo !== undefined && failedImageUrl === photo.imageUrl;
@@ -217,7 +216,6 @@ export function PhotoDetailsDialog({
     // keyboard on phones and hide the photo.
     const popupRef = useRef<HTMLDivElement>(null);
 
-    // Arrow keys step through a stack, except while typing a comment.
     function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
         if (count < 2) return;
         if (

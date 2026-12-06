@@ -1,7 +1,6 @@
 import { cn } from "cn";
 import { initials } from "@/lib/format";
 
-// A round badge with someone's initials; the name itself is shown or read elsewhere.
 export function UserAvatar({
     name,
     className,

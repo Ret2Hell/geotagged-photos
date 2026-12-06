@@ -1,4 +1,3 @@
-// Browser-only: registers <file-pond> with this app's upload store and GPS validator.
 import {
     createStoreExtension,
     createValidatorExtension,
@@ -13,7 +12,6 @@ const noop = () => undefined;
 
 type Coordinates = NonNullable<Awaited<ReturnType<typeof readCoordinates>>>;
 
-// The validator already read each file's GPS, so the store reuses it.
 const coordinatesByFile = new WeakMap<File, Coordinates>();
 
 const fileOf = (entry: FilePondEntry) =>
@@ -47,7 +45,6 @@ export const PhotoUploadStore = createStoreExtension<{
     onStored: (photoId: string) => void;
 }>({
     name: "PhotoUploadStore",
-    // Upload as soon as an entry passes validation, two at a time.
     props: { onStored: noop, shouldStore: () => true, parallel: 2 },
     factory: ({ didSetProps }) => {
         let onStored: (photoId: string) => void = noop;
@@ -79,8 +76,7 @@ export const PhotoUploadStore = createStoreExtension<{
                                               loaded: progress.loaded,
                                               total: progress.total,
                                           })
-                                        : // Server-side processing has no measurable progress.
-                                          new ProgressEvent("progress", {
+                                        : new ProgressEvent("progress", {
                                               lengthComputable: false,
                                           }),
                                 );

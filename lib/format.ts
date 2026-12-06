@@ -1,5 +1,3 @@
-// Display helpers shared by the photo dialog, comments and user menu.
-
 const dateTime = new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
@@ -19,7 +17,6 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
     ["minute", 60],
 ];
 
-// "just now", "5 minutes ago", "yesterday", "last month"…
 export function formatRelativeTime(iso: string, now = Date.now()) {
     const seconds = (new Date(iso).getTime() - now) / 1000;
     for (const [unit, size] of UNITS)
@@ -28,14 +25,12 @@ export function formatRelativeTime(iso: string, now = Date.now()) {
     return "just now";
 }
 
-// 48.87197° N, 6.76294° E
 export function formatCoordinates(latitude: number, longitude: number) {
     const lat = `${Math.abs(latitude).toFixed(5)}° ${latitude >= 0 ? "N" : "S"}`;
     const lng = `${Math.abs(longitude).toFixed(5)}° ${longitude >= 0 ? "E" : "W"}`;
     return `${lat}, ${lng}`;
 }
 
-// Up to two initials for an avatar: "Ada Lovelace" → "AL".
 export function initials(name: string) {
     const letters = name
         .trim()

@@ -29,8 +29,6 @@ const placeResponseSchema = z.object({
     ),
 });
 
-// The town or region a photo was taken in ("Ismailia, Egypt"), or null at
-// sea and other unnamed places. Uses Mapbox reverse geocoding, like the map.
 async function fetchPlaceName(latitude: number, longitude: number) {
     const params = new URLSearchParams({
         latitude: String(latitude),
@@ -52,10 +50,15 @@ async function fetchPlaceName(latitude: number, longitude: number) {
         : place.name;
 }
 
+const PLACE_LOOKUP_DECIMALS = 3;
+
+function roundForPlaceLookup(degrees: number) {
+    return Number(degrees.toFixed(PLACE_LOOKUP_DECIMALS));
+}
+
 function usePlaceName(latitude: number, longitude: number) {
-    // About 100 m precision is plenty for a town name and shares the cache.
-    const lat = Math.round(latitude * 1000) / 1000;
-    const lng = Math.round(longitude * 1000) / 1000;
+    const lat = roundForPlaceLookup(latitude);
+    const lng = roundForPlaceLookup(longitude);
     return useQuery({
         queryKey: ["place-name", lat, lng],
         queryFn: () => fetchPlaceName(lat, lng),
@@ -103,7 +106,6 @@ function CopyCoordinatesButton({ text }: { text: string }) {
     );
 }
 
-// The place a photo was taken: its name, a small map and its coordinates.
 export function PhotoLocation({ photo }: { photo: PhotoDetails }) {
     const { latitude, longitude } = photo;
     const place = usePlaceName(latitude, longitude);
@@ -139,7 +141,6 @@ export function PhotoLocation({ photo }: { photo: PhotoDetails }) {
                         height={240}
                         className="size-full object-cover"
                     />
-                    {/* The photo's spot, drawn like a photo on the live map. */}
                     <span
                         aria-hidden="true"
                         className="absolute top-1/2 left-1/2 size-4 -translate-1/2 rounded-full border-2 border-white bg-[#0d9488] shadow-[0_1.5px_6px_rgb(4_47_46/0.45)]"

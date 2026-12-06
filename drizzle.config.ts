@@ -9,6 +9,5 @@ export default defineConfig({
     schema: "./db/schema.ts",
     out: "./drizzle",
     dbCredentials: { url: env.DATABASE_URL },
-    // Do not introspect or push changes to Neon Auth-managed schemas.
     schemaFilter: ["public"],
 });

@@ -7,7 +7,6 @@ import type { ReactNode } from "react";
 let browserQueryClient: QueryClient | undefined;
 
 function getQueryClient() {
-    // A fresh client per server render; one shared client in the browser.
     if (typeof window === "undefined") return new QueryClient();
     browserQueryClient ??= new QueryClient();
     return browserQueryClient;

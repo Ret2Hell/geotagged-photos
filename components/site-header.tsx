@@ -6,7 +6,6 @@ import { auth } from "@/lib/auth/server";
 
 async function SessionActions() {
     await connection();
-    // Uses the signed session cookie cache that proxy.ts keeps fresh.
     const result = await auth.getSession().catch((error: unknown) => {
         unstable_rethrow(error);
         return null;
@@ -27,7 +26,6 @@ async function SessionActions() {
 const pill =
     "bg-background/90 pointer-events-auto rounded-full shadow-md ring-1 ring-foreground/5 backdrop-blur-md";
 
-// Floats over the full-screen map, so the map keeps the whole viewport.
 export function SiteHeader() {
     return (
         <header className="pointer-events-none absolute inset-x-0 top-0 z-10 p-3 sm:p-4">

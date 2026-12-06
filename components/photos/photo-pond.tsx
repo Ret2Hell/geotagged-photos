@@ -10,7 +10,10 @@ type PondSetup = {
     locale: FilePondElement["locale"];
 };
 
-// Drag-and-drop uploader: each valid photo uploads on its own as soon as it's added.
+function isUploaded(entry: FilePondEntry) {
+    return Boolean(entry.state.value);
+}
+
 export function PhotoPond({
     onUploaded,
     onAllUploaded,
@@ -74,12 +77,8 @@ export function PhotoPond({
             noAttribution
             maxSize={`${MAX_UPLOAD_MEGABYTES}MB`}
             onentrieschange={(event) => {
-                // Close once every photo has uploaded; failed ones keep it open.
                 const entries: FilePondEntry[] = event.detail;
-                if (
-                    entries.length > 0 &&
-                    entries.every((entry) => entry.state.value)
-                ) {
+                if (entries.length > 0 && entries.every(isUploaded)) {
                     callbacks.current.onAllUploaded();
                 }
             }}

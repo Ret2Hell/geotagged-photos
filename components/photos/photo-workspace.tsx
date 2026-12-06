@@ -11,14 +11,12 @@ import { photoQuery, setPhotoDescription } from "@/lib/photos/queries";
 import type { NewPhoto } from "@/components/map/map-canvas";
 import type { PhotoOverview } from "@/lib/photos/tiles";
 
-// How long new photos stay marked on the map.
 const NEW_PHOTO_MS = 20_000;
 
 export function PhotoWorkspace({ overview }: { overview: PhotoOverview }) {
     const queryClient = useQueryClient();
     const [pending, setPending] = useState(0);
     const [error, setError] = useState("");
-    // Photos just uploaded, which the map flies to and marks for a while.
     const [newPhotos, setNewPhotos] = useState<NewPhoto[]>([]);
 
     useEffect(() => {
@@ -29,7 +27,6 @@ export function PhotoWorkspace({ overview }: { overview: PhotoOverview }) {
         return () => clearTimeout(timer);
     }, [newPhotos]);
 
-    // Looks up where an uploaded photo is (this also warms its details).
     async function locateUpload(photoId: string) {
         const photo = await queryClient
             .fetchQuery(photoQuery(photoId))

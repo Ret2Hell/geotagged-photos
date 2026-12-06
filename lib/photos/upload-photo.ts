@@ -9,7 +9,6 @@ export type UploadProgress =
     | { phase: "uploading"; loaded: number; total: number }
     | { phase: "processing" };
 
-// Starts an upload, sends the file straight to storage, then has the server process it.
 export async function uploadPhoto(
     photo: SelectedPhoto,
     {
@@ -34,11 +33,9 @@ export async function uploadPhoto(
             onProgress({ phase: "uploading", loaded, total });
         });
         onProgress({ phase: "processing" });
-        // Not cancellable: once processing starts, it finishes on the server either way.
         const completed = await postJson(`/api/uploads/${id}/complete`);
         return uploadResponseSchema.parse(completed).id;
     } catch (error) {
-        // Remove the stored file and pending record; the daily cleanup catches misses.
         void fetch(`/api/uploads/${id}`, {
             method: "DELETE",
             keepalive: true,

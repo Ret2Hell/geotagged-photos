@@ -6,7 +6,6 @@ import { drizzle } from "drizzle-orm/neon-http";
 
 import { env } from "../lib/env.ts";
 
-// Use the same driver as the app, without loading Next.js-only modules.
 const db = drizzle({ client: neon(env.DATABASE_URL) });
 
 try {
