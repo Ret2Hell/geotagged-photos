@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { SiteHeader } from "@/components/site-header";
 import { PhotoWorkspace } from "@/components/photos/photo-workspace";
 import { getPhotoOverview } from "@/lib/photos/tiles";
 import { requireSession } from "@/lib/auth/session";
@@ -7,9 +8,12 @@ async function HomeContent() {
     await requireSession();
     const overview = await getPhotoOverview();
     return (
-        <main aria-label="Photograph map" className="relative min-h-0 flex-1">
-            <PhotoWorkspace overview={overview} />
-        </main>
+        <>
+            <SiteHeader />
+            <main aria-label="Photograph map" className="relative h-dvh">
+                <PhotoWorkspace overview={overview} />
+            </main>
+        </>
     );
 }
 

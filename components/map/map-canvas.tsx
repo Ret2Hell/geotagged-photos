@@ -94,7 +94,7 @@ export default function MapCanvas({ overview }: { overview: PhotoOverview }) {
             ? {
                   bounds: overview.bounds,
                   fitBoundsOptions: {
-                      padding: { top: 48, bottom: 96, left: 48, right: 72 },
+                      padding: { top: 96, bottom: 112, left: 48, right: 72 },
                       maxZoom: 14,
                   },
               }
