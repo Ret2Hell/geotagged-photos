@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Figtree } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { SiteHeader } from "@/components/site-header";
+import { Providers } from "./providers";
 
 const figtree = Figtree({ subsets: ["latin"], variable: "--font-sans" });
 
@@ -35,8 +36,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             )}
         >
             <body className="flex h-dvh flex-col">
-                <SiteHeader />
-                {children}
+                <Providers>
+                    <SiteHeader />
+                    {children}
+                </Providers>
             </body>
         </html>
     );
