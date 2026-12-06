@@ -21,6 +21,7 @@ Fill in the variables in `.env.local` using `.env.example` (the AI keys are opti
 
 - Use database, Auth, and storage credentials from the **same Neon branch**. Enable email/password authentication before running migrations.
 - Generate `NEON_AUTH_COOKIE_SECRET` with `openssl rand -base64 32`.
+- `CRON_SECRET` is optional locally; it protects the daily job that removes abandoned uploads.
 - Keep `.env.local` private; only `NEXT_PUBLIC_MAPBOX_TOKEN` is exposed to the browser.
 
 ```bash
@@ -30,13 +31,13 @@ mise run hooks
 mise run dev
 ```
 
-`db:migrate` creates the application tables and user references in the configured database. Open [localhost:3000](http://localhost:3000), create an account, and sign in. Upload a GPS-tagged JPEG up to 25 MiB to try the map, descriptions, and comments.
+`db:migrate` creates the application tables and user references in the configured database. Open [localhost:3000](http://localhost:3000), create an account, and sign in. Upload a GPS-tagged JPEG up to 50 MB to try the map, descriptions, and comments.
 
 ### Checks and deployment
 
 Run `pn run lint`, `pn run typecheck`, and `pn run format:check`. Use `mise run build` for a production build, or `mise run start` to build and serve it locally.
 
-For Vercel, import the repository and configure the variables from `.env.example` in the deployment environment. Apply migrations to that environment's Neon database before using the app. Add the exact deployment origin (for example, `https://your-app.vercel.app`) to Neon Auth's trusted origins and the Mapbox token's allowed URLs. Redeploy after changing environment variables.
+For Vercel, import the repository and configure the variables from `.env.example` in the deployment environment. Apply migrations to that environment's Neon database before using the app. Add the exact deployment origin (for example, `https://your-app.vercel.app`) to Neon Auth's trusted origins and the Mapbox token's allowed URLs. Redeploy after changing environment variables. Set `CRON_SECRET` there too: `vercel.json` schedules a daily Vercel Cron job (`/api/cron/cleanup-uploads`) that removes abandoned uploads, because Neon Object Storage doesn't enforce lifecycle rules.
 
 ## Stack
 
@@ -67,6 +68,7 @@ flowchart TB
         Storage["Object Storage"]
     end
     UI --> Server
+    UI -->|Presigned upload| Storage
     UI --> Mapbox["Mapbox map services"]
     Server --> Auth
     Server --> DB
@@ -75,23 +77,24 @@ flowchart TB
     Server -.->|Fallback| Gemini["Gemini API"]
 ```
 
-| Component                             | Responsibility                                                                                                                               |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Web interface                         | Lets users sign in, upload photographs, select photos on the map, and read or write comments. Extracts GPS and resizes images before upload. |
-| Next.js backend                       | Verifies sessions, validates uploads and comments, saves records, generates signed image URLs, and requests AI descriptions.                 |
-| Neon Auth                             | Manages user accounts and sessions through managed Better Auth.                                                                              |
-| Neon PostgreSQL                       | Stores photo coordinates, captions, object keys, AI descriptions, and comments.                                                              |
-| Neon Object Storage                   | Stores the image files in a private bucket; serves selected images through short-lived signed URLs.                                          |
-| Mapbox                                | Supplies map styles and tiles; Mapbox GL JS renders the interactive map and clusters photo locations in the browser.                         |
-| Cerebras and Gemini via Vercel AI SDK | Generates image descriptions for the backend to store; Gemini answers when Cerebras fails or times out.                                      |
+| Component                             | Responsibility                                                                                                                                                                        |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web interface                         | Lets users sign in, upload photographs, select photos on the map, and read or write comments. Reads GPS, then uploads the original JPEG straight to storage with progress and cancel. |
+| Next.js backend                       | Verifies sessions, issues presigned upload URLs, turns uploads into rotated, metadata-free display copies, saves records, generates signed image URLs, and requests AI descriptions.  |
+| Neon Auth                             | Manages user accounts and sessions through managed Better Auth.                                                                                                                       |
+| Neon PostgreSQL                       | Stores photo coordinates, captions, object keys, AI descriptions, and comments.                                                                                                       |
+| Neon Object Storage                   | Stores the image files in a private bucket; accepts uploads and serves selected images through short-lived presigned URLs.                                                            |
+| Mapbox                                | Supplies map styles and tiles; Mapbox GL JS renders the interactive map and clusters photo locations in the browser.                                                                  |
+| Cerebras and Gemini via Vercel AI SDK | Generates image descriptions for the backend to store; Gemini answers when Cerebras fails or times out.                                                                               |
 
 ## Data model
 
-Authentication tables remain managed by Neon Auth; the user fields below are a simplified view, not a separate application table. Store image object keys in PostgreSQL, not image binaries or expiring URLs.
+Authentication tables remain managed by Neon Auth; the user fields below are a simplified view, not a separate application table. Store image object keys in PostgreSQL, not image binaries or expiring URLs. An upload row exists only until its photo is processed; abandoned ones are removed after a day.
 
 ```mermaid
 erDiagram
     USER ||--o{ PHOTO : uploads
+    USER ||--o{ UPLOAD : starts
     USER ||--o{ COMMENT : writes
     PHOTO ||--o{ COMMENT : receives
     USER {
@@ -108,6 +111,15 @@ erDiagram
         float longitude
         string caption
         string ai_description "nullable if generation fails"
+    }
+    UPLOAD {
+        uuid id PK "becomes the photo's id"
+        uuid owner_id FK
+        string object_key "original, deleted after processing"
+        float latitude
+        float longitude
+        int byte_size
+        timestamp created_at
     }
     COMMENT {
         uuid id PK
@@ -130,13 +142,18 @@ sequenceDiagram
     participant DB as PostgreSQL
     participant AI as Cerebras / Gemini
     User->>Browser: Sign in and select photograph
-    Browser->>Browser: Extract GPS, then resize/compress
-    Browser->>App: Upload image and coordinates
+    Browser->>Browser: Check JPEG type and size, extract GPS
+    Browser->>App: Start upload (size and coordinates)
     App->>Auth: Verify session
     Auth-->>App: Authenticated user
-    App->>App: Validate fields, file size, format and dimensions
-    App->>Storage: Store image with unique key
-    App->>DB: Save photo metadata and owner
+    App->>DB: Save pending upload
+    App-->>Browser: Presigned URL locked to size and type
+    Browser->>Storage: Upload original JPEG (with progress)
+    Browser->>App: Complete upload
+    App->>Storage: Read original
+    App->>App: Validate JPEG, auto-rotate, strip metadata, resize to 2048 px
+    App->>Storage: Save display copy, delete original
+    App->>DB: Save photo, remove pending upload
     App-->>Browser: Upload successful
     Browser->>App: Refresh lightweight map locations
     Browser->>App: Request description for uploaded photo
@@ -162,7 +179,7 @@ sequenceDiagram
 
 ## Known limitations
 
-- **Uploads:** GPS-tagged JPEGs only, up to 25 MiB. Images are resized to 1600 pixels per side; full-resolution originals are not retained.
+- **Uploads:** GPS-tagged JPEGs only, up to 50 MB. The server keeps a display copy of at most 2048 pixels per side with all metadata removed; full-resolution originals are not retained. A failed upload restarts from the beginning.
 - **Visibility:** All authenticated users can view shared photos and comments; there are no per-photo privacy controls.
 - **AI descriptions:** May be inaccurate or unavailable due to API errors, quotas, or timeouts. Generation is best-effort, without durable background jobs or automatic retries.
 - **Scale:** All photo locations are loaded at once. Clustering is implemented, but viewport queries and the 10,000-point benchmark are not.

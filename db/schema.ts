@@ -74,5 +74,34 @@ export const comments = pgTable(
     ],
 );
 
+// Uploads the browser is sending straight to storage; a photo exists only once processed.
+export const uploads = pgTable(
+    "uploads",
+    {
+        id: uuid().primaryKey(),
+        ownerId: uuid("owner_id").notNull(),
+        objectKey: text("object_key").notNull().unique(),
+        latitude: doublePrecision().notNull(),
+        longitude: doublePrecision().notNull(),
+        byteSize: integer("byte_size").notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true })
+            .notNull()
+            .defaultNow(),
+    },
+    (table) => [
+        index("uploads_created_idx").on(table.createdAt),
+        check(
+            "uploads_latitude_range",
+            sql`${table.latitude} BETWEEN -90 AND 90`,
+        ),
+        check(
+            "uploads_longitude_range",
+            sql`${table.longitude} BETWEEN -180 AND 180`,
+        ),
+        check("uploads_byte_size_positive", sql`${table.byteSize} > 0`),
+    ],
+);
+
 export type Photo = typeof photos.$inferSelect;
+export type Upload = typeof uploads.$inferSelect;
 export type Comment = typeof comments.$inferSelect;

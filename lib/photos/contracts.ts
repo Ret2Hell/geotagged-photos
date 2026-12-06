@@ -3,6 +3,10 @@ import { coordinatesSchema } from "./validation";
 
 export const apiErrorSchema = z.object({ error: z.string() });
 export const uploadResponseSchema = z.object({ id: z.uuid() });
+export const createUploadResponseSchema = z.object({
+    id: z.uuid(),
+    uploadUrl: z.url(),
+});
 export const descriptionSchema = z.object({
     id: z.uuid(),
     description: z.string().min(1).max(2000),

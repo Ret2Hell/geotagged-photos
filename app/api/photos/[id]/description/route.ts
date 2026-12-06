@@ -12,7 +12,7 @@ import {
 } from "@/lib/ai/describe-photo";
 import { env } from "@/lib/env";
 import { storage } from "@/lib/storage/client";
-import { MAX_PHOTO_BYTES } from "@/lib/photos/validation";
+import { MAX_DISPLAY_BYTES } from "@/lib/photos/validation";
 
 export const maxDuration = 30;
 
@@ -81,14 +81,14 @@ export async function POST(
             }),
             { abortSignal: storageSignal },
         );
-        if (object.ContentLength && object.ContentLength > MAX_PHOTO_BYTES) {
+        if (object.ContentLength && object.ContentLength > MAX_DISPLAY_BYTES) {
             return Response.json(
                 { error: "This image is too large to describe." },
                 { status: 400 },
             );
         }
         const image = await object.Body?.transformToByteArray();
-        if (!image?.length || image.length > MAX_PHOTO_BYTES) {
+        if (!image?.length || image.length > MAX_DISPLAY_BYTES) {
             return Response.json(
                 { error: "The stored image could not be read." },
                 { status: 400 },

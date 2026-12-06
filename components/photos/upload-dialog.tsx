@@ -13,6 +13,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from "@/components/ui/dialog";
+import { MAX_UPLOAD_MEGABYTES } from "@/lib/photos/read-photo";
 import { UploadForm } from "./upload-form";
 
 export function UploadDialog({
@@ -45,7 +46,8 @@ export function UploadDialog({
                 <DialogHeader>
                     <DialogTitle>Upload a photograph</DialogTitle>
                     <DialogDescription id="photo-help">
-                        Choose a JPEG with GPS metadata, up to 25 MiB.
+                        Choose a JPEG with GPS metadata, up to{" "}
+                        {MAX_UPLOAD_MEGABYTES} MB.
                     </DialogDescription>
                 </DialogHeader>
                 <UploadForm
