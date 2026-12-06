@@ -199,6 +199,14 @@ async function benchmarkRun() {
         timeout: 60_000,
     });
     const mapIdleMs = await waitForIdle(page);
+    // Time until the server finished streaming the page, including the
+    // parts that wait on the session check and database.
+    const pageResponseMs = await page.evaluate(() => {
+        const [navigation] = performance.getEntriesByType("navigation");
+        return navigation instanceof PerformanceNavigationTiming
+            ? navigation.responseEnd - navigation.requestStart
+            : 0;
+    });
 
     // 2. Fly from the whole world into the hotspot, down to single photos.
     const flyIn = await measureMovement(page, () =>
@@ -271,7 +279,16 @@ async function benchmarkRun() {
         return memory ? memory.usedJSHeapSize / 1024 / 1024 : null;
     });
     await context.close();
-    return { mapIdleMs, flyIn, pan, zoomOut, openPhotoMs, heapMb, tiles };
+    return {
+        pageResponseMs,
+        mapIdleMs,
+        flyIn,
+        pan,
+        zoomOut,
+        openPhotoMs,
+        heapMb,
+        tiles,
+    };
 }
 
 type RunResult = Awaited<ReturnType<typeof benchmarkRun>>;
@@ -296,6 +313,7 @@ const column = (pick: (r: RunResult) => number, digits = 0) => [
 ];
 
 const rows: [string, string[]][] = [
+    ["Page fully streamed (ms)", column((r) => r.pageResponseMs)],
     ["Load until map drawn (ms)", column((r) => r.mapIdleMs)],
     [
         "Click photo until image shown (ms)",
