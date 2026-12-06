@@ -7,11 +7,10 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import {
     ArrowLeft01Icon,
     ArrowRight01Icon,
-    Calendar03Icon,
-    Location01Icon,
     SparklesIcon,
 } from "@hugeicons/core-free-icons";
 import { PhotoComments } from "./comments";
+import { PhotoLocation } from "./photo-location";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -20,7 +19,6 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
-import { formatCoordinates, formatDateTime } from "@/lib/format";
 import { photoQuery } from "@/lib/photos/queries";
 import type { PhotoDetails } from "@/lib/photos/contracts";
 
@@ -144,36 +142,7 @@ function PhotoInfo({ photo }: { photo: PhotoDetails | undefined }) {
 
     return (
         <div className="space-y-5 p-5 sm:p-6">
-            <dl className="space-y-2.5 pr-10 text-sm">
-                <div className="flex items-center gap-2.5">
-                    <dt>
-                        <HugeiconsIcon
-                            icon={Location01Icon}
-                            className="text-muted-foreground size-4"
-                            aria-hidden="true"
-                        />
-                        <span className="sr-only">Location</span>
-                    </dt>
-                    <dd className="tabular-nums">
-                        {formatCoordinates(photo.latitude, photo.longitude)}
-                    </dd>
-                </div>
-                <div className="flex items-center gap-2.5">
-                    <dt>
-                        <HugeiconsIcon
-                            icon={Calendar03Icon}
-                            className="text-muted-foreground size-4"
-                            aria-hidden="true"
-                        />
-                        <span className="sr-only">Uploaded</span>
-                    </dt>
-                    <dd>
-                        <time dateTime={photo.createdAt}>
-                            {formatDateTime(photo.createdAt)}
-                        </time>
-                    </dd>
-                </div>
-            </dl>
+            <PhotoLocation photo={photo} />
             <section
                 aria-labelledby="description-title"
                 className="bg-muted/50 space-y-2 rounded-2xl p-4"
