@@ -9,7 +9,7 @@ export default function SignUpPage() {
     return (
         <>
             <div className="space-y-2">
-                <h1 className="text-2xl font-semibold tracking-tight">
+                <h1 className="text-3xl font-semibold tracking-tight">
                     Create account
                 </h1>
                 <p className="text-muted-foreground text-sm">
