@@ -13,8 +13,7 @@ export async function GET(
 ) {
     await connection();
     try {
-        // The map asks for many tiles at once, so this reuses the short-lived
-        // session cookie cache instead of a fresh lookup per tile.
+        // Reads use the session cookie cache; writes check the session fresh.
         const { data: session, error } = await auth.getSession();
         if (error)
             return Response.json(
