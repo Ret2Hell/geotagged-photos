@@ -63,13 +63,7 @@ const points: LayerProps = {
     },
 };
 
-export default function MapCanvas({
-    overview,
-    descriptions,
-}: {
-    overview: PhotoOverview;
-    descriptions: Record<string, string>;
-}) {
+export default function MapCanvas({ overview }: { overview: PhotoOverview }) {
     const mapRef = useRef<MapRef>(null);
     const queryClient = useQueryClient();
     const hoveredPhotoId = useRef<string | null>(null);
@@ -184,7 +178,6 @@ export default function MapCanvas({
             {selectedPhotoId && (
                 <PhotoDetailsDialog
                     photoId={selectedPhotoId}
-                    generatedDescription={descriptions[selectedPhotoId]}
                     position={selectedIndex}
                     count={selectedPhotoIds.length}
                     onPrevious={() =>

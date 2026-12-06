@@ -14,13 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { photoQuery } from "@/lib/photos/queries";
 
-function PhotoDetailsContent({
-    photoId,
-    generatedDescription,
-}: {
-    photoId: string;
-    generatedDescription?: string;
-}) {
+function PhotoDetailsContent({ photoId }: { photoId: string }) {
     const {
         data: photo,
         error,
@@ -109,8 +103,7 @@ function PhotoDetailsContent({
                                 Description
                             </h2>
                             <p className="text-muted-foreground text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">
-                                {generatedDescription ||
-                                    photo.aiDescription ||
+                                {photo.aiDescription ||
                                     "No description available."}
                             </p>
                         </section>
@@ -124,7 +117,6 @@ function PhotoDetailsContent({
 
 export function PhotoDetailsDialog({
     photoId,
-    generatedDescription,
     position,
     count,
     onPrevious,
@@ -132,7 +124,6 @@ export function PhotoDetailsDialog({
     onClose,
 }: {
     photoId: string;
-    generatedDescription?: string;
     position: number;
     count: number;
     onPrevious: () => void;
@@ -184,11 +175,7 @@ export function PhotoDetailsDialog({
                         </Button>
                     </nav>
                 )}
-                <PhotoDetailsContent
-                    key={photoId}
-                    photoId={photoId}
-                    generatedDescription={generatedDescription}
-                />
+                <PhotoDetailsContent key={photoId} photoId={photoId} />
             </DialogContent>
         </Dialog>
     );

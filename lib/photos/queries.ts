@@ -80,3 +80,14 @@ export function addComment(
         };
     });
 }
+
+// Stores a generated description on the cached photo, if it's loaded.
+export function setPhotoDescription(
+    queryClient: QueryClient,
+    photoId: string,
+    description: string,
+) {
+    queryClient.setQueryData(photoQuery(photoId).queryKey, (photo) =>
+        photo ? { ...photo, aiDescription: description } : photo,
+    );
+}
