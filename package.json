@@ -27,6 +27,8 @@
     "@neon/auth": "0.8.2",
     "@neondatabase/serverless": "^1.2.1",
     "@t3-oss/env-nextjs": "^0.13.11",
+    "@tanstack/react-query": "^5.108.5",
+    "@tanstack/react-query-devtools": "^5.108.5",
     "ai": "^7.0.173",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
