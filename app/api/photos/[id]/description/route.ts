@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { APICallError } from "ai";
 import { unstable_rethrow } from "next/navigation";
@@ -83,15 +83,26 @@ export async function POST(
             );
         }
 
-        const description = await describePhoto(
+        const generated = await describePhoto(
             image,
             photo.contentType,
             AbortSignal.timeout(20000),
         );
-        await db
+        // Keep the first description if a concurrent request already saved one.
+        const [saved] = await db
             .update(photos)
-            .set({ aiDescription: description })
-            .where(condition);
+            .set({ aiDescription: generated })
+            .where(and(condition, isNull(photos.aiDescription)))
+            .returning({ aiDescription: photos.aiDescription });
+        const description =
+            saved?.aiDescription ??
+            (
+                await db
+                    .select({ aiDescription: photos.aiDescription })
+                    .from(photos)
+                    .where(condition)
+            )[0]?.aiDescription ??
+            generated;
         return Response.json(
             { id: photo.id, description },
             { headers: { "Cache-Control": "private, no-store" } },
