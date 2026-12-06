@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { APICallError } from "ai";
 import { unstable_rethrow } from "next/navigation";
@@ -6,7 +6,10 @@ import { z } from "zod";
 import { db } from "@/db";
 import { photos } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
-import { describePhoto } from "@/lib/ai/describe-photo";
+import {
+    describePhoto,
+    isPhotoDescriptionEnabled,
+} from "@/lib/ai/describe-photo";
 import { env } from "@/lib/env";
 import { storage } from "@/lib/storage/client";
 import { MAX_PHOTO_BYTES } from "@/lib/photos/validation";
@@ -60,13 +63,23 @@ export async function POST(
             );
         }
 
-        const abortSignal = AbortSignal.timeout(20000);
+        if (!isPhotoDescriptionEnabled) {
+            return Response.json(
+                {
+                    error: "AI descriptions are turned off because no AI API key is configured. Your photograph is still saved.",
+                },
+                { status: 503 },
+            );
+        }
+
+        // Separate budgets so a slow download can't eat into AI generation time.
+        const storageSignal = AbortSignal.timeout(5000);
         const object = await storage.send(
             new GetObjectCommand({
                 Bucket: env.NEON_STORAGE_BUCKET,
                 Key: photo.objectKey,
             }),
-            { abortSignal },
+            { abortSignal: storageSignal },
         );
         if (object.ContentLength && object.ContentLength > MAX_PHOTO_BYTES) {
             return Response.json(
@@ -82,15 +95,26 @@ export async function POST(
             );
         }
 
-        const description = await describePhoto(
+        const generated = await describePhoto(
             image,
             photo.contentType,
-            abortSignal,
+            AbortSignal.timeout(20000),
         );
-        await db
+        // Keep the first description if a concurrent request already saved one.
+        const [saved] = await db
             .update(photos)
-            .set({ aiDescription: description })
-            .where(condition);
+            .set({ aiDescription: generated })
+            .where(and(condition, isNull(photos.aiDescription)))
+            .returning({ aiDescription: photos.aiDescription });
+        const description =
+            saved?.aiDescription ??
+            (
+                await db
+                    .select({ aiDescription: photos.aiDescription })
+                    .from(photos)
+                    .where(condition)
+            )[0]?.aiDescription ??
+            generated;
         return Response.json(
             { id: photo.id, description },
             { headers: { "Cache-Control": "private, no-store" } },

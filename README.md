@@ -1,10 +1,10 @@
 # GeoTagged Photos
 
-Upload geotagged photographs, generate descriptions with Gemini, explore them on a map, and discuss them through comments.
+Upload geotagged photographs, generate descriptions with AI, explore them on a map, and discuss them through comments.
 
 ## Setup
 
-Requires [mise](https://mise.jdx.dev/), a Neon project with Auth and a **private** Object Storage bucket, a Mapbox public token, and a Google Gemini API key with access to `gemini-3.5-flash-lite`.
+Requires [mise](https://mise.jdx.dev/), a Neon project with Auth and a **private** Object Storage bucket, and a Mapbox public token. AI descriptions are optional: set a Cerebras API key with access to `qwen-3.8-27b`, a Google Gemini API key with access to `gemini-3.5-flash-lite`, or both (Cerebras is tried first, then Gemini).
 
 ### Run locally
 
@@ -17,7 +17,7 @@ mise run install
 cp .env.example .env.local
 ```
 
-Fill in every variable in `.env.local` using `.env.example`:
+Fill in the variables in `.env.local` using `.env.example` (the AI keys are optional):
 
 - Use database, Auth, and storage credentials from the **same Neon branch**. Enable email/password authentication before running migrations.
 - Generate `NEON_AUTH_COOKIE_SECRET` with `openssl rand -base64 32`.
@@ -44,7 +44,7 @@ For Vercel, import the repository and configure the variables from `.env.example
 - **Backend:** Next.js Route Handlers and Server Actions; Zod validation.
 - **Data:** Neon PostgreSQL, Drizzle, managed Neon Auth, private Neon Object Storage.
 - **Map and images:** Mapbox GL JS, react-map-gl, exifr for GPS.
-- **AI:** Gemini through the Vercel AI SDK.
+- **AI:** Cerebras (`qwen-3.8-27b`) through the Vercel AI SDK, with Gemini as the fallback.
 - **Deployment:** Vercel + Neon.
 
 ## Why Next.js and Neon?
@@ -71,18 +71,19 @@ flowchart TB
     Server --> Auth
     Server --> DB
     Server --> Storage
-    Server -->|Vercel AI SDK| Gemini["Gemini API"]
+    Server -->|Vercel AI SDK| Cerebras["Cerebras API"]
+    Server -.->|Fallback| Gemini["Gemini API"]
 ```
 
-| Component                | Responsibility                                                                                                                               |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Web interface            | Lets users sign in, upload photographs, select photos on the map, and read or write comments. Extracts GPS and resizes images before upload. |
-| Next.js backend          | Verifies sessions, validates uploads and comments, saves records, generates signed image URLs, and requests AI descriptions.                 |
-| Neon Auth                | Manages user accounts and sessions through managed Better Auth.                                                                              |
-| Neon PostgreSQL          | Stores photo coordinates, captions, object keys, AI descriptions, and comments.                                                              |
-| Neon Object Storage      | Stores the image files in a private bucket; serves selected images through short-lived signed URLs.                                          |
-| Mapbox                   | Supplies map styles and tiles; Mapbox GL JS renders the interactive map and clusters photo locations in the browser.                         |
-| Gemini via Vercel AI SDK | Generates image descriptions for the backend to store.                                                                                       |
+| Component                             | Responsibility                                                                                                                               |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web interface                         | Lets users sign in, upload photographs, select photos on the map, and read or write comments. Extracts GPS and resizes images before upload. |
+| Next.js backend                       | Verifies sessions, validates uploads and comments, saves records, generates signed image URLs, and requests AI descriptions.                 |
+| Neon Auth                             | Manages user accounts and sessions through managed Better Auth.                                                                              |
+| Neon PostgreSQL                       | Stores photo coordinates, captions, object keys, AI descriptions, and comments.                                                              |
+| Neon Object Storage                   | Stores the image files in a private bucket; serves selected images through short-lived signed URLs.                                          |
+| Mapbox                                | Supplies map styles and tiles; Mapbox GL JS renders the interactive map and clusters photo locations in the browser.                         |
+| Cerebras and Gemini via Vercel AI SDK | Generates image descriptions for the backend to store; Gemini answers when Cerebras fails or times out.                                      |
 
 ## Data model
 
@@ -127,7 +128,7 @@ sequenceDiagram
     participant Auth as Neon Auth
     participant Storage as Private storage
     participant DB as PostgreSQL
-    participant Gemini
+    participant AI as Cerebras / Gemini
     User->>Browser: Sign in and select photograph
     Browser->>Browser: Extract GPS, then resize/compress
     Browser->>App: Upload image and coordinates
@@ -140,8 +141,8 @@ sequenceDiagram
     Browser->>App: Refresh lightweight map locations
     Browser->>App: Request description for uploaded photo
     App->>App: Verify session and photo ownership
-    App->>Gemini: Describe stored image via Vercel AI SDK
-    Gemini-->>App: Description or error
+    App->>AI: Describe stored image via Vercel AI SDK (Cerebras, then Gemini on failure)
+    AI-->>App: Description or error
     App->>DB: Save description if generated
     App-->>Browser: Description or unavailable
     User->>Browser: Click photo marker
