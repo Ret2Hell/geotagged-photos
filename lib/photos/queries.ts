@@ -53,6 +53,14 @@ export const commentsQuery = (photoId: string) =>
         getNextPageParam: (page) => page.nextCursor,
     });
 
+// Warms the cache before a photo opens: its details, then its image.
+export async function prefetchPhoto(queryClient: QueryClient, photoId: string) {
+    const photo = await queryClient
+        .fetchQuery(photoQuery(photoId))
+        .catch(() => null);
+    if (photo) new Image().src = photo.imageUrl;
+}
+
 // Adds a just-posted comment to the newest page.
 export function addComment(
     queryClient: QueryClient,
