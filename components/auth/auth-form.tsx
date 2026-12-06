@@ -34,6 +34,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
                         Name
                     </label>
                     <Input
+                        className="h-10 px-4"
                         id="name"
                         name="name"
                         autoComplete="name"
@@ -48,6 +49,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
                     Email
                 </label>
                 <Input
+                    className="h-10 px-4"
                     id="email"
                     name="email"
                     type="email"
@@ -62,6 +64,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
                     Password
                 </label>
                 <Input
+                    className="h-10 px-4"
                     id="password"
                     name="password"
                     type="password"
@@ -90,7 +93,12 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
                     {state.success}
                 </output>
             )}
-            <Button type="submit" className="w-full" disabled={pending}>
+            <Button
+                type="submit"
+                size="lg"
+                className="w-full"
+                disabled={pending}
+            >
                 {pending
                     ? signingUp
                         ? "Creating account…"
