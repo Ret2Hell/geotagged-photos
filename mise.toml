@@ -68,6 +68,10 @@ run = "pn run db:check"
 description = "Add fake photos for load testing, or remove them with --clean (changes the database)"
 run = "pn run db:seed"
 
+[tasks."bench:tiles"]
+description = "Time map tiles at every zoom around the busiest area"
+run = "pn run bench:tiles"
+
 [tasks."db:generate"]
 description = "Generate SQL migrations from the application schema"
 run = "pn run db:generate"
