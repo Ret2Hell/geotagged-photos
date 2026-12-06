@@ -1,0 +1,93 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e7da8467-7bf9-476e-b80f-f72438579540",
+  "prevIds": [
+    "465f840e-a6d6-41ca-bc95-eff9e8d354ef"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "photos",
+        "location"
+      ],
+      "writes": [
+        "s|col|public.photos.location",
+        "n|col|public.photos.location",
+        "e|col|public.photos.location"
+      ],
+      "reads": [
+        "n|tbl|public.photos",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "photos",
+        "photos_location_idx"
+      ],
+      "writes": [
+        "s|idx|public.photos_location_idx",
+        "n|idx|public.photos_location_idx",
+        "e|idx|public.photos_location_idx",
+        "n|rel|public.photos_location_idx"
+      ],
+      "reads": [
+        "n|tbl|public.photos",
+        "n|sch|public",
+        "n|col|public.photos.location"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "photos",
+        "name": "location",
+        "type": "geometry(point)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": {
+          "as": "ST_Transform(ST_SetSRID(ST_MakePoint(\"longitude\", LEAST(GREATEST(\"latitude\", -85.05112878), 85.05112878)), 4326), 3857)",
+          "type": "stored"
+        },
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "photos",
+        "name": "photos_location_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "location",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gist",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

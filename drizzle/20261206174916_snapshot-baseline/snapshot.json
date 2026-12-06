@@ -1,0 +1,243 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "247426b4-6c21-41ad-a03e-f727996f2a33",
+  "prevIds": [
+    "e7da8467-7bf9-476e-b80f-f72438579540"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "photos",
+        "location"
+      ],
+      "writes": [
+        "s|colprop|public.photos.location.type",
+        "s|colprop|public.photos.location.default"
+      ],
+      "reads": [
+        "n|tbl|public.photos",
+        "n|sch|public",
+        "n|col|public.photos.location"
+      ],
+      "sqlHash": "b6838dd43a6d4659"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "comments"
+      ],
+      "writes": [
+        "s|ck|public.comments.comments_body_nonempty"
+      ],
+      "reads": [
+        "n|tbl|public.comments",
+        "n|sch|public",
+        "n|col|public.comments.body",
+        "e|col|public.comments.body"
+      ],
+      "sqlHash": "d6cdc09d00ed6010"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "photos"
+      ],
+      "writes": [
+        "s|ck|public.photos.photos_latitude_range"
+      ],
+      "reads": [
+        "n|tbl|public.photos",
+        "n|sch|public",
+        "n|col|public.photos.latitude",
+        "e|col|public.photos.latitude"
+      ],
+      "sqlHash": "95b9f1b12dcf6e95"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "photos"
+      ],
+      "writes": [
+        "s|ck|public.photos.photos_longitude_range"
+      ],
+      "reads": [
+        "n|tbl|public.photos",
+        "n|sch|public",
+        "n|col|public.photos.longitude",
+        "e|col|public.photos.longitude"
+      ],
+      "sqlHash": "a20347a311a1d268"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "photos"
+      ],
+      "writes": [
+        "s|ck|public.photos.photos_image_metadata_positive"
+      ],
+      "reads": [
+        "n|tbl|public.photos",
+        "n|sch|public",
+        "n|col|public.photos.width",
+        "n|col|public.photos.height",
+        "n|col|public.photos.byte_size",
+        "e|col|public.photos.width",
+        "e|col|public.photos.height",
+        "e|col|public.photos.byte_size"
+      ],
+      "sqlHash": "2f6db76511cdd39f"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "photos"
+      ],
+      "writes": [
+        "s|ck|public.photos.photos_object_key_nonempty"
+      ],
+      "reads": [
+        "n|tbl|public.photos",
+        "n|sch|public",
+        "n|col|public.photos.object_key",
+        "e|col|public.photos.object_key"
+      ],
+      "sqlHash": "13b8c9da769c3266"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "uploads"
+      ],
+      "writes": [
+        "s|ck|public.uploads.uploads_latitude_range"
+      ],
+      "reads": [
+        "n|tbl|public.uploads",
+        "n|sch|public",
+        "n|col|public.uploads.latitude",
+        "e|col|public.uploads.latitude"
+      ],
+      "sqlHash": "ab8c5fc59a5fde20"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "uploads"
+      ],
+      "writes": [
+        "s|ck|public.uploads.uploads_longitude_range"
+      ],
+      "reads": [
+        "n|tbl|public.uploads",
+        "n|sch|public",
+        "n|col|public.uploads.longitude",
+        "e|col|public.uploads.longitude"
+      ],
+      "sqlHash": "f8b7803b36c23b8e"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "uploads"
+      ],
+      "writes": [
+        "s|ck|public.uploads.uploads_byte_size_positive"
+      ],
+      "reads": [
+        "n|tbl|public.uploads",
+        "n|sch|public",
+        "n|col|public.uploads.byte_size",
+        "e|col|public.uploads.byte_size"
+      ],
+      "sqlHash": "66a70ae006c9b76d"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"photos\",\"location\"]",
+      "set": {
+        "type": "geometry(point,3857)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"comments\",\"comments_body_nonempty\"]",
+      "set": {
+        "value": "length(btrim(\"body\")) > 0"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"photos\",\"photos_latitude_range\"]",
+      "set": {
+        "value": "\"latitude\" BETWEEN -90 AND 90"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"photos\",\"photos_longitude_range\"]",
+      "set": {
+        "value": "\"longitude\" BETWEEN -180 AND 180"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"photos\",\"photos_image_metadata_positive\"]",
+      "set": {
+        "value": "\"width\" > 0 AND \"height\" > 0 AND \"byte_size\" > 0"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"photos\",\"photos_object_key_nonempty\"]",
+      "set": {
+        "value": "length(btrim(\"object_key\")) > 0"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"uploads\",\"uploads_latitude_range\"]",
+      "set": {
+        "value": "\"latitude\" BETWEEN -90 AND 90"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"uploads\",\"uploads_longitude_range\"]",
+      "set": {
+        "value": "\"longitude\" BETWEEN -180 AND 180"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"uploads\",\"uploads_byte_size_positive\"]",
+      "set": {
+        "value": "\"byte_size\" > 0"
+      }
+    }
+  ]
+}
