@@ -222,16 +222,21 @@ export default function MapCanvas({ overview }: { overview: PhotoOverview }) {
             {error && (
                 <p
                     role="alert"
-                    className="bg-background text-destructive absolute top-4 left-4 max-w-[70%] rounded-lg border p-3 text-sm"
+                    className="bg-background text-destructive ring-foreground/5 absolute top-20 left-1/2 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-2xl px-4 py-3 text-sm shadow-md ring-1"
                 >
                     {error}
                 </p>
             )}
             {!error && overview.count === 0 && (
-                <p className="bg-background absolute top-4 left-4 max-w-[70%] rounded-lg border p-3 text-sm">
-                    No photographs yet. Use the + button to upload your first
-                    one.
-                </p>
+                <div className="bg-background/95 ring-foreground/5 absolute top-1/2 left-1/2 w-[calc(100%-2rem)] max-w-sm -translate-1/2 space-y-2 rounded-3xl p-6 text-center shadow-xl ring-1 backdrop-blur-md">
+                    <h2 className="text-lg font-semibold tracking-tight">
+                        Your map is empty
+                    </h2>
+                    <p className="text-muted-foreground text-sm">
+                        Upload a geotagged photograph and it will appear where
+                        it was taken.
+                    </p>
+                </div>
             )}
         </div>
     );
