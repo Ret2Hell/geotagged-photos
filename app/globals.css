@@ -159,3 +159,22 @@
     outline: 2px solid var(--ring);
     outline-offset: -3px;
 }
+
+/* FilePond renders in shadow DOM, so it's themed through its custom properties. */
+file-pond {
+    --default-color: var(--foreground);
+    --default-background-color: var(--muted);
+    --default-accent-color: var(--primary);
+    --default-accent-color-text: var(--primary-foreground);
+    --default-border: 1.5px dashed
+        color-mix(in oklch, var(--muted-foreground) 35%, transparent);
+    --default-border-radius: calc(var(--radius) * 1.4);
+    --default-padding: 1.25em;
+    margin: 0;
+    padding: 0;
+    color-scheme: light;
+}
+
+.dark file-pond {
+    color-scheme: dark;
+}
