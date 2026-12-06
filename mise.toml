@@ -64,6 +64,10 @@ run = "pn run format:check"
 description = "Check Neon connectivity without changing data"
 run = "pn run db:check"
 
+[tasks."db:seed"]
+description = "Add fake photos for load testing, or remove them with --clean (changes the database)"
+run = "pn run db:seed"
+
 [tasks."db:generate"]
 description = "Generate SQL migrations from the application schema"
 run = "pn run db:generate"

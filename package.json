@@ -12,6 +12,7 @@
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "db:check": "node scripts/check-db.mts",
+    "db:seed": "node --conditions=react-server scripts/seed-photos.mts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio"
