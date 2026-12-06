@@ -18,10 +18,8 @@ import { storage } from "../storage/client.ts";
 import { DISPLAY_MAX_DIMENSION, uploadRequestSchema } from "./validation.ts";
 
 const UPLOAD_URL_TTL_SECONDS = 15 * 60;
-// Well past the upload URL's lifetime, so only abandoned uploads are removed.
 const STALE_UPLOAD_MS = 24 * 60 * 60 * 1000;
 const CLEANUP_BATCH_SIZE = 100;
-// Bounds decoding memory; covers 200-megapixel phone cameras.
 const MAX_INPUT_PIXELS = 200_000_000;
 
 type UploadResult =
@@ -67,16 +65,7 @@ export async function completeUpload(
         .select()
         .from(uploads)
         .where(and(eq(uploads.id, id), eq(uploads.ownerId, ownerId)));
-    if (!upload) {
-        // A retried request after success finds the photo instead.
-        const [photo] = await db
-            .select({ id: photos.id })
-            .from(photos)
-            .where(and(eq(photos.id, id), eq(photos.ownerId, ownerId)));
-        return photo
-            ? { ok: true, id: photo.id }
-            : { ok: false, status: 404, error: "Upload not found." };
-    }
+    if (!upload) return findCompletedPhoto(ownerId, id);
 
     const head = await storage
         .send(
@@ -98,7 +87,7 @@ export async function completeUpload(
         };
     }
     if (head.ContentLength !== upload.byteSize) {
-        await discardUpload(upload);
+        await deleteUploadFileThenRow(upload);
         return {
             ok: false,
             status: 400,
@@ -115,7 +104,7 @@ export async function completeUpload(
     const original = await object.Body?.transformToByteArray();
     const display = original ? await createDisplayCopy(original) : null;
     if (!display) {
-        await discardUpload(upload);
+        await deleteUploadFileThenRow(upload);
         return {
             ok: false,
             status: 400,
@@ -123,7 +112,6 @@ export async function completeUpload(
         };
     }
 
-    // The photo reuses the upload's ID, so a concurrent completion can't create a duplicate.
     const objectKey = `photos/${ownerId}/${upload.id}.jpg`;
     await storage.send(
         new PutObjectCommand({
@@ -134,20 +122,7 @@ export async function completeUpload(
         }),
     );
     try {
-        await db
-            .insert(photos)
-            .values({
-                id: upload.id,
-                ownerId,
-                objectKey,
-                latitude: upload.latitude,
-                longitude: upload.longitude,
-                width: display.width,
-                height: display.height,
-                contentType: "image/jpeg",
-                byteSize: display.data.length,
-            })
-            .onConflictDoNothing({ target: photos.id });
+        await insertPhotoOnce(upload, objectKey, display);
     } catch (error) {
         await deleteObject(objectKey).catch(() =>
             console.error("[uploads] Display copy cleanup failed", {
@@ -157,8 +132,7 @@ export async function completeUpload(
         throw error;
     }
 
-    // The photo is saved; leftovers from here are retried by the cleanup job.
-    await discardUpload(upload).catch(() =>
+    await deleteUploadFileThenRow(upload).catch(() =>
         console.error("[uploads] Cleanup after completion failed", {
             uploadId: upload.id,
         }),
@@ -171,7 +145,7 @@ export async function cancelUpload(ownerId: string, id: string) {
         .select()
         .from(uploads)
         .where(and(eq(uploads.id, id), eq(uploads.ownerId, ownerId)));
-    if (upload) await discardUpload(upload);
+    if (upload) await deleteUploadFileThenRow(upload);
 }
 
 export async function cleanupStaleUploads() {
@@ -180,7 +154,9 @@ export async function cleanupStaleUploads() {
         .from(uploads)
         .where(lt(uploads.createdAt, new Date(Date.now() - STALE_UPLOAD_MS)))
         .limit(CLEANUP_BATCH_SIZE);
-    const results = await Promise.allSettled(stale.map(discardUpload));
+    const results = await Promise.allSettled(
+        stale.map(deleteUploadFileThenRow),
+    );
     return {
         removed: results.filter((result) => result.status === "fulfilled")
             .length,
@@ -213,8 +189,41 @@ async function createDisplayCopy(original: Uint8Array) {
     }
 }
 
-// Removes the original before its row, so a failed delete is retried later.
-async function discardUpload(upload: Upload) {
+async function findCompletedPhoto(
+    ownerId: string,
+    id: string,
+): Promise<UploadResult> {
+    const [photo] = await db
+        .select({ id: photos.id })
+        .from(photos)
+        .where(and(eq(photos.id, id), eq(photos.ownerId, ownerId)));
+    return photo
+        ? { ok: true, id: photo.id }
+        : { ok: false, status: 404, error: "Upload not found." };
+}
+
+async function insertPhotoOnce(
+    upload: Upload,
+    objectKey: string,
+    display: { data: Buffer; width: number; height: number },
+) {
+    await db
+        .insert(photos)
+        .values({
+            id: upload.id,
+            ownerId: upload.ownerId,
+            objectKey,
+            latitude: upload.latitude,
+            longitude: upload.longitude,
+            width: display.width,
+            height: display.height,
+            contentType: "image/jpeg",
+            byteSize: display.data.length,
+        })
+        .onConflictDoNothing({ target: photos.id });
+}
+
+async function deleteUploadFileThenRow(upload: Upload) {
     await deleteObject(upload.objectKey);
     await db.delete(uploads).where(eq(uploads.id, upload.id));
 }

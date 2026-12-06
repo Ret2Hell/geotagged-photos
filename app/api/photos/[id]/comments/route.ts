@@ -3,7 +3,7 @@ import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
 import { photos, comments } from "@/db/schema";
-import { auth } from "@/lib/auth/server";
+import { getRouteUser } from "@/lib/auth/route-session";
 import { getPhotoComments } from "@/lib/photos/comments";
 import { commentInputSchema } from "@/lib/photos/contracts";
 
@@ -12,18 +12,11 @@ export async function GET(
     { params }: { params: Promise<{ id: string }> },
 ) {
     try {
-        // Reads use the session cookie cache; writes check the session fresh.
-        const { data: session, error } = await auth.getSession();
-        if (error)
-            return Response.json(
-                { error: "Unable to verify your session. Please try again." },
-                { status: 503 },
-            );
-        if (!session?.user)
-            return Response.json(
-                { error: "Sign in to view comments." },
-                { status: 401 },
-            );
+        const user = await getRouteUser(request, {
+            access: "read",
+            signInMessage: "Sign in to view comments.",
+        });
+        if (user.response) return user.response;
         const id = z.uuid().safeParse((await params).id);
         const before = z
             .uuid()
@@ -58,25 +51,11 @@ export async function POST(
     { params }: { params: Promise<{ id: string }> },
 ) {
     try {
-        if (request.headers.get("origin") !== new URL(request.url).origin) {
-            return Response.json(
-                { error: "Request origin is not allowed." },
-                { status: 403 },
-            );
-        }
-        const { data: session, error } = await auth.getSession({
-            query: { disableCookieCache: "true" },
+        const user = await getRouteUser(request, {
+            access: "write",
+            signInMessage: "Sign in to add a comment.",
         });
-        if (error)
-            return Response.json(
-                { error: "Unable to verify your session. Please try again." },
-                { status: 503 },
-            );
-        if (!session?.user)
-            return Response.json(
-                { error: "Sign in to add a comment." },
-                { status: 401 },
-            );
+        if (user.response) return user.response;
         const id = z.uuid().safeParse((await params).id);
         if (!id.success)
             return Response.json(
@@ -104,7 +83,7 @@ export async function POST(
             .insert(comments)
             .values({
                 photoId: photo.id,
-                authorId: session.user.id,
+                authorId: user.userId,
                 body: input.data.body,
             })
             .returning({
@@ -116,7 +95,7 @@ export async function POST(
         return Response.json(
             {
                 ...comment,
-                authorName: session.user.name || null,
+                authorName: user.userName,
                 createdAt: comment.createdAt.toISOString(),
             },
             { status: 201 },

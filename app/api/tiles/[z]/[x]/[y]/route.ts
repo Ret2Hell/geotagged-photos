@@ -1,30 +1,23 @@
 import { connection } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
-import { auth } from "@/lib/auth/server";
+import { getRouteUser } from "@/lib/auth/route-session";
 import { getPhotoTile } from "@/lib/photos/tiles";
 import { POINT_ZOOM } from "@/lib/photos/tile-config";
 
 const coordinate = z.coerce.number().int().min(0);
 
 export async function GET(
-    _request: Request,
+    request: Request,
     { params }: { params: Promise<{ z: string; x: string; y: string }> },
 ) {
     await connection();
     try {
-        // Reads use the session cookie cache; writes check the session fresh.
-        const { data: session, error } = await auth.getSession();
-        if (error)
-            return Response.json(
-                { error: "Unable to verify your session. Please try again." },
-                { status: 503 },
-            );
-        if (!session?.user)
-            return Response.json(
-                { error: "Sign in to view photographs." },
-                { status: 401 },
-            );
+        const user = await getRouteUser(request, {
+            access: "read",
+            signInMessage: "Sign in to view photographs.",
+        });
+        if (user.response) return user.response;
 
         const tile = z
             .object({
@@ -40,7 +33,6 @@ export async function GET(
         return new Response(await getPhotoTile(tile.data), {
             headers: {
                 "Content-Type": "application/vnd.mapbox-vector-tile",
-                // Tile URLs carry a version that changes when photos do.
                 "Cache-Control": "private, max-age=3600",
             },
         });

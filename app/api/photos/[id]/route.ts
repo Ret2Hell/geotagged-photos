@@ -6,28 +6,22 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { z } from "zod";
 import { db } from "@/db";
 import { photos } from "@/db/schema";
-import { auth } from "@/lib/auth/server";
+import { getRouteUser } from "@/lib/auth/route-session";
 import { env } from "@/lib/env";
+import { SIGNED_IMAGE_URL_TTL_SECONDS } from "@/lib/photos/contracts";
 import { storage } from "@/lib/storage/client";
 
 export async function GET(
-    _request: Request,
+    request: Request,
     { params }: { params: Promise<{ id: string }> },
 ) {
     await connection();
     try {
-        // Reads use the session cookie cache; writes check the session fresh.
-        const { data: session, error } = await auth.getSession();
-        if (error)
-            return Response.json(
-                { error: "Unable to verify your session. Please try again." },
-                { status: 503 },
-            );
-        if (!session?.user)
-            return Response.json(
-                { error: "Sign in to view photographs." },
-                { status: 401 },
-            );
+        const user = await getRouteUser(request, {
+            access: "read",
+            signInMessage: "Sign in to view photographs.",
+        });
+        if (user.response) return user.response;
         const id = z.uuid().safeParse((await params).id);
         if (!id.success)
             return Response.json(
@@ -53,7 +47,7 @@ export async function GET(
                 ResponseContentDisposition: "inline",
                 ResponseCacheControl: "private, max-age=60",
             }),
-            { expiresIn: 300 },
+            { expiresIn: SIGNED_IMAGE_URL_TTL_SECONDS },
         );
 
         return Response.json(

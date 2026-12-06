@@ -40,8 +40,6 @@ async function postComment(photoId: string, body: string) {
     return commentSchema.parse(result);
 }
 
-// The side panel of the photo dialog: `children` (the photo's details) and the
-// comments scroll together, with the comment box pinned at the bottom.
 export function PhotoComments({
     photoId,
     children,
@@ -66,7 +64,6 @@ export function PhotoComments({
         onSuccess: (comment) => {
             addComment(queryClient, photoId, comment);
             setBody("");
-            // Show the comment just posted, after React renders it.
             requestAnimationFrame(() => {
                 const container = scrollRef.current;
                 if (container)
@@ -78,8 +75,9 @@ export function PhotoComments({
         },
     });
 
-    // Pages run newest to oldest; each page is oldest first.
-    const comments = data?.pages.toReversed().flatMap((page) => page.comments);
+    const comments = data?.pages
+        .flatMap((page) => page.newestFirst)
+        .toReversed();
     const canPost = body.trim().length > 0 && !post.isPending;
 
     function submit(event: FormEvent<HTMLFormElement>) {

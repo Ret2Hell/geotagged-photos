@@ -3,13 +3,15 @@ import { z } from "zod";
 import { getRouteUser } from "@/lib/auth/route-session";
 import { cancelUpload } from "@/lib/photos/uploads";
 
-// Cancels an upload and removes anything already stored. Safe to call more than once.
 export async function DELETE(
     request: Request,
     { params }: { params: Promise<{ id: string }> },
 ) {
     try {
-        const user = await getRouteUser(request, { requireSameOrigin: true });
+        const user = await getRouteUser(request, {
+            access: "write",
+            signInMessage: "Sign in to upload a photograph.",
+        });
         if (user.response) return user.response;
         const id = z.uuid().safeParse((await params).id);
         if (id.success) await cancelUpload(user.userId, id.data);

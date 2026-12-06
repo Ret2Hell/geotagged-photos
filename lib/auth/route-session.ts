@@ -2,15 +2,19 @@ import "server-only";
 
 import { auth } from "./server.ts";
 
-type RouteUser = { userId: string; response?: never } | { response: Response };
+type RouteUser =
+    | { userId: string; userName: string | null; response?: never }
+    | { response: Response };
 
-// Shared checks for API routes: same-origin for writes, then a fresh session lookup.
 export async function getRouteUser(
     request: Request,
-    { requireSameOrigin }: { requireSameOrigin: boolean },
+    {
+        access,
+        signInMessage,
+    }: { access: "read" | "write"; signInMessage: string },
 ): Promise<RouteUser> {
     if (
-        requireSameOrigin &&
+        access === "write" &&
         request.headers.get("origin") !== new URL(request.url).origin
     ) {
         return {
@@ -20,9 +24,11 @@ export async function getRouteUser(
             ),
         };
     }
-    const { data: session, error } = await auth.getSession({
-        query: { disableCookieCache: "true" },
-    });
+    const { data: session, error } = await auth.getSession(
+        access === "write"
+            ? { query: { disableCookieCache: "true" } }
+            : undefined,
+    );
     if (error) {
         return {
             response: Response.json(
@@ -33,11 +39,8 @@ export async function getRouteUser(
     }
     if (!session?.user) {
         return {
-            response: Response.json(
-                { error: "Sign in to upload a photograph." },
-                { status: 401 },
-            ),
+            response: Response.json({ error: signInMessage }, { status: 401 }),
         };
     }
-    return { userId: session.user.id };
+    return { userId: session.user.id, userName: session.user.name || null };
 }

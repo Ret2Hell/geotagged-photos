@@ -8,10 +8,10 @@ import {
     apiErrorSchema,
     commentPageSchema,
     photoDetailsSchema,
+    SIGNED_IMAGE_URL_TTL_SECONDS,
     type PhotoComment,
 } from "./contracts";
 
-// Fetches JSON, turning API errors into thrown messages.
 async function fetchJson<T>(
     url: string,
     schema: z.ZodType<T>,
@@ -26,8 +26,7 @@ async function fetchJson<T>(
     return schema.parse(result);
 }
 
-// Signed image URLs expire after 5 minutes, so details are refetched sooner.
-const PHOTO_STALE_TIME = 4 * 60 * 1000;
+const PHOTO_STALE_TIME = (SIGNED_IMAGE_URL_TTL_SECONDS - 60) * 1000;
 
 export const photoQuery = (photoId: string) =>
     queryOptions({
@@ -53,7 +52,6 @@ export const commentsQuery = (photoId: string) =>
         getNextPageParam: (page) => page.nextCursor,
     });
 
-// Warms the cache before a photo opens: its details, then its image.
 export async function prefetchPhoto(queryClient: QueryClient, photoId: string) {
     const photo = await queryClient
         .fetchQuery(photoQuery(photoId))
@@ -61,7 +59,6 @@ export async function prefetchPhoto(queryClient: QueryClient, photoId: string) {
     if (photo) new Image().src = photo.imageUrl;
 }
 
-// Adds a just-posted comment to the newest page.
 export function addComment(
     queryClient: QueryClient,
     photoId: string,
@@ -74,14 +71,13 @@ export function addComment(
         return {
             ...data,
             pages: [
-                { ...newest, comments: [...newest.comments, comment] },
+                { ...newest, newestFirst: [comment, ...newest.newestFirst] },
                 ...older,
             ],
         };
     });
 }
 
-// Stores a generated description on the cached photo, if it's loaded.
 export function setPhotoDescription(
     queryClient: QueryClient,
     photoId: string,

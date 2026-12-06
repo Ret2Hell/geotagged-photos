@@ -6,10 +6,10 @@ import { APICallError, generateText, type LanguageModel } from "ai";
 import { env } from "../env.ts";
 
 const MAX_DESCRIPTION_LENGTH = 2000;
-// Leaves a later model time to answer before the caller's deadline.
-const FALLBACK_TIMEOUT_MS = 8000;
+const DESCRIPTION_TIMEOUT_MS = 20_000;
+const LAST_MODEL_RESERVE_MS = 12_000;
+const FALLBACK_TIMEOUT_MS = DESCRIPTION_TIMEOUT_MS - LAST_MODEL_RESERVE_MS;
 
-// In order of preference; a model is only used when its API key is set.
 const models: { name: string; model: LanguageModel }[] = [];
 if (env.CEREBRAS_API_KEY) {
     models.push({
@@ -28,15 +28,11 @@ if (env.GOOGLE_GENERATIVE_AI_API_KEY) {
 
 export const isPhotoDescriptionEnabled = models.length > 0;
 
-export async function describePhoto(
-    image: Uint8Array,
-    mediaType: string,
-    abortSignal: AbortSignal,
-) {
+export async function describePhoto(image: Uint8Array, mediaType: string) {
+    const abortSignal = AbortSignal.timeout(DESCRIPTION_TIMEOUT_MS);
     for (const [index, { name, model }] of models.entries()) {
         const isLast = index === models.length - 1;
         try {
-            // Models are tried one after another on purpose: each is a fallback for the last.
             // oxlint-disable-next-line no-await-in-loop
             return await generateDescription({
                 model,
@@ -50,9 +46,7 @@ export async function describePhoto(
             const status = APICallError.isInstance(error)
                 ? error.statusCode
                 : undefined;
-            // Auth failures mean a misconfigured key, not an outage: make them loud.
-            const log =
-                status === 401 || status === 403 ? console.error : console.warn;
+            const log = isAuthFailure(status) ? console.error : console.warn;
             log("[ai] Model failed, trying the next one", {
                 model: name,
                 name: error instanceof Error ? error.name : "UnknownError",
@@ -61,6 +55,10 @@ export async function describePhoto(
         }
     }
     throw new Error("No AI model is configured.");
+}
+
+function isAuthFailure(status: number | undefined) {
+    return status === 401 || status === 403;
 }
 
 async function generateDescription({

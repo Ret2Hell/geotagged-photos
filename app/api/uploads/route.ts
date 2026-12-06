@@ -3,10 +3,12 @@ import { getRouteUser } from "@/lib/auth/route-session";
 import { createUpload } from "@/lib/photos/uploads";
 import { uploadRequestSchema } from "@/lib/photos/validation";
 
-// Starts an upload: records it and returns a presigned URL the browser uploads to directly.
 export async function POST(request: Request) {
     try {
-        const user = await getRouteUser(request, { requireSameOrigin: true });
+        const user = await getRouteUser(request, {
+            access: "write",
+            signInMessage: "Sign in to upload a photograph.",
+        });
         if (user.response) return user.response;
 
         const input = uploadRequestSchema.safeParse(

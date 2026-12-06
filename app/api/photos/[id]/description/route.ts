@@ -1,11 +1,11 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, type SQL } from "drizzle-orm";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { APICallError } from "ai";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
 import { photos } from "@/db/schema";
-import { auth } from "@/lib/auth/server";
+import { getRouteUser } from "@/lib/auth/route-session";
 import {
     describePhoto,
     isPhotoDescriptionEnabled,
@@ -16,30 +16,18 @@ import { MAX_DISPLAY_BYTES } from "@/lib/photos/validation";
 
 export const maxDuration = 30;
 
+const STORAGE_READ_TIMEOUT_MS = 5000;
+
 export async function POST(
     request: Request,
     { params }: { params: Promise<{ id: string }> },
 ) {
     try {
-        if (request.headers.get("origin") !== new URL(request.url).origin) {
-            return Response.json(
-                { error: "Request origin is not allowed." },
-                { status: 403 },
-            );
-        }
-        const { data: session, error } = await auth.getSession({
-            query: { disableCookieCache: "true" },
+        const user = await getRouteUser(request, {
+            access: "write",
+            signInMessage: "Sign in to generate a description.",
         });
-        if (error)
-            return Response.json(
-                { error: "Unable to verify your session. Please try again." },
-                { status: 503 },
-            );
-        if (!session?.user)
-            return Response.json(
-                { error: "Sign in to generate a description." },
-                { status: 401 },
-            );
+        if (user.response) return user.response;
         const id = z.uuid().safeParse((await params).id);
         if (!id.success)
             return Response.json(
@@ -48,7 +36,7 @@ export async function POST(
             );
         const condition = and(
             eq(photos.id, id.data),
-            eq(photos.ownerId, session.user.id),
+            eq(photos.ownerId, user.userId),
         );
         const [photo] = await db.select().from(photos).where(condition);
         if (!photo)
@@ -72,14 +60,12 @@ export async function POST(
             );
         }
 
-        // Separate budgets so a slow download can't eat into AI generation time.
-        const storageSignal = AbortSignal.timeout(5000);
         const object = await storage.send(
             new GetObjectCommand({
                 Bucket: env.NEON_STORAGE_BUCKET,
                 Key: photo.objectKey,
             }),
-            { abortSignal: storageSignal },
+            { abortSignal: AbortSignal.timeout(STORAGE_READ_TIMEOUT_MS) },
         );
         if (object.ContentLength && object.ContentLength > MAX_DISPLAY_BYTES) {
             return Response.json(
@@ -95,26 +81,10 @@ export async function POST(
             );
         }
 
-        const generated = await describePhoto(
-            image,
-            photo.contentType,
-            AbortSignal.timeout(20000),
+        const description = await saveFirstDescription(
+            condition,
+            await describePhoto(image, photo.contentType),
         );
-        // Keep the first description if a concurrent request already saved one.
-        const [saved] = await db
-            .update(photos)
-            .set({ aiDescription: generated })
-            .where(and(condition, isNull(photos.aiDescription)))
-            .returning({ aiDescription: photos.aiDescription });
-        const description =
-            saved?.aiDescription ??
-            (
-                await db
-                    .select({ aiDescription: photos.aiDescription })
-                    .from(photos)
-                    .where(condition)
-            )[0]?.aiDescription ??
-            generated;
         return Response.json(
             { id: photo.id, description },
             { headers: { "Cache-Control": "private, no-store" } },
@@ -134,4 +104,18 @@ export async function POST(
             { status: 503 },
         );
     }
+}
+
+async function saveFirstDescription(photo: SQL | undefined, generated: string) {
+    const [saved] = await db
+        .update(photos)
+        .set({ aiDescription: generated })
+        .where(and(photo, isNull(photos.aiDescription)))
+        .returning({ aiDescription: photos.aiDescription });
+    if (saved?.aiDescription) return saved.aiDescription;
+    const [existing] = await db
+        .select({ aiDescription: photos.aiDescription })
+        .from(photos)
+        .where(photo);
+    return existing?.aiDescription ?? generated;
 }

@@ -3,16 +3,17 @@ import { z } from "zod";
 import { getRouteUser } from "@/lib/auth/route-session";
 import { completeUpload } from "@/lib/photos/uploads";
 
-// Decoding and re-encoding a large original can take a while.
 export const maxDuration = 60;
 
-// Finishes an upload: validates the stored file, saves a display copy and creates the photo.
 export async function POST(
     request: Request,
     { params }: { params: Promise<{ id: string }> },
 ) {
     try {
-        const user = await getRouteUser(request, { requireSameOrigin: true });
+        const user = await getRouteUser(request, {
+            access: "write",
+            signInMessage: "Sign in to upload a photograph.",
+        });
         if (user.response) return user.response;
         const id = z.uuid().safeParse((await params).id);
         if (!id.success)

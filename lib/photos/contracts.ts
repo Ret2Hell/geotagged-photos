@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { coordinatesSchema } from "./validation";
 
+export const SIGNED_IMAGE_URL_TTL_SECONDS = 300;
+
 export const apiErrorSchema = z.object({ error: z.string() });
 export const uploadResponseSchema = z.object({ id: z.uuid() });
 export const createUploadResponseSchema = z.object({
@@ -25,9 +27,8 @@ export const commentSchema = z.object({
 
 export type PhotoComment = z.infer<typeof commentSchema>;
 
-// A page of comments, oldest first; `nextCursor` loads the comments before it.
 export const commentPageSchema = z.object({
-    comments: z.array(commentSchema),
+    newestFirst: z.array(commentSchema),
     nextCursor: z.uuid().nullable(),
 });
 
