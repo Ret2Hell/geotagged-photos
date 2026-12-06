@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { PhotoComments } from "./comments";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,11 +12,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
-import {
-    apiErrorSchema,
-    photoDetailsSchema,
-    type PhotoDetails,
-} from "@/lib/photos/contracts";
+import { photoQuery } from "@/lib/photos/queries";
 
 function PhotoDetailsContent({
     photoId,
@@ -24,46 +21,21 @@ function PhotoDetailsContent({
     photoId: string;
     generatedDescription?: string;
 }) {
-    const [photo, setPhoto] = useState<PhotoDetails | null>(null);
-    const [error, setError] = useState("");
-    const [imageError, setImageError] = useState(false);
-
-    useEffect(() => {
-        const controller = new AbortController();
-        async function loadPhoto() {
-            try {
-                const response = await fetch(`/api/photos/${photoId}`, {
-                    signal: controller.signal,
-                    cache: "no-store",
-                });
-                const result: unknown = await response.json();
-                if (!response.ok) {
-                    const message = apiErrorSchema.safeParse(result);
-                    throw new Error(
-                        message.success
-                            ? message.data.error
-                            : "The photograph could not be loaded.",
-                    );
-                }
-                setPhoto(photoDetailsSchema.parse(result));
-            } catch (failure) {
-                if (!controller.signal.aborted)
-                    setError(
-                        failure instanceof Error
-                            ? failure.message
-                            : "The photograph could not be loaded.",
-                    );
-            }
-        }
-        void loadPhoto();
-        return () => controller.abort();
-    }, [photoId]);
+    const {
+        data: photo,
+        error,
+        refetch,
+        isFetching,
+    } = useQuery(photoQuery(photoId));
+    // Remember which link failed, so a refetched link clears the error.
+    const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+    const imageError = photo !== undefined && failedImageUrl === photo.imageUrl;
 
     return (
         <>
-            {error && (
+            {error && !photo && (
                 <p role="alert" className="text-destructive p-6 text-sm">
-                    {error}
+                    {error.message}
                 </p>
             )}
             {!photo && !error && (
@@ -83,17 +55,25 @@ function PhotoDetailsContent({
                             width={photo.width}
                             height={photo.height}
                             unoptimized
-                            onError={() => setImageError(true)}
+                            onError={() => setFailedImageUrl(photo.imageUrl)}
                             className="bg-muted max-h-[45dvh] w-full rounded-2xl object-contain"
                         />
                         {imageError && (
-                            <p
+                            <div
                                 role="alert"
-                                className="text-destructive text-sm"
+                                className="text-destructive flex items-center justify-between gap-3 text-sm"
                             >
-                                The image could not load. Close and reopen the
-                                photograph to request a fresh link.
-                            </p>
+                                <p>The image could not load.</p>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={isFetching}
+                                    onClick={() => void refetch()}
+                                >
+                                    Try again
+                                </Button>
+                            </div>
                         )}
                         <dl className="bg-muted/30 grid gap-4 rounded-xl border p-4 text-sm sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
                             <div className="space-y-1">
@@ -135,10 +115,7 @@ function PhotoDetailsContent({
                             </p>
                         </section>
                     </section>
-                    <PhotoComments
-                        photoId={photo.id}
-                        initialComments={photo.comments}
-                    />
+                    <PhotoComments photoId={photo.id} />
                 </div>
             )}
         </>

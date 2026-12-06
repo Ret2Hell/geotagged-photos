@@ -1,66 +1,67 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+    useInfiniteQuery,
+    useMutation,
+    useQueryClient,
+} from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import {
-    apiErrorSchema,
-    commentSchema,
-    type PhotoComment,
-} from "@/lib/photos/contracts";
+import { apiErrorSchema, commentSchema } from "@/lib/photos/contracts";
+import { addComment, commentsQuery } from "@/lib/photos/queries";
 
-export function PhotoComments({
-    photoId,
-    initialComments,
-}: {
-    photoId: string;
-    initialComments: PhotoComment[];
-}) {
-    const [comments, setComments] = useState(initialComments);
+async function postComment(photoId: string, body: string) {
+    const response = await fetch(`/api/photos/${photoId}/comments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body }),
+    });
+    const result: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+        const message = apiErrorSchema.safeParse(result);
+        throw new Error(
+            message.success
+                ? message.data.error
+                : "The comment could not be saved.",
+        );
+    }
+    return commentSchema.parse(result);
+}
+
+export function PhotoComments({ photoId }: { photoId: string }) {
+    const queryClient = useQueryClient();
+    const {
+        data,
+        error: loadError,
+        isPending,
+        hasNextPage,
+        fetchNextPage,
+        isFetchingNextPage,
+    } = useInfiniteQuery(commentsQuery(photoId));
     const [body, setBody] = useState("");
-    const [saving, setSaving] = useState(false);
-    const [error, setError] = useState("");
+    const post = useMutation({
+        mutationFn: (text: string) => postComment(photoId, text),
+        onSuccess: (comment) => {
+            addComment(queryClient, photoId, comment);
+            setBody("");
+        },
+    });
     const scrollRef = useRef<HTMLDivElement>(null);
 
+    // Pages run newest to oldest; each page is oldest first.
+    const comments = data?.pages.toReversed().flatMap((page) => page.comments);
+    const newestId = comments?.at(-1)?.id;
+
+    // Jump to the newest comment, but not when earlier ones are loaded.
     useEffect(() => {
         const container = scrollRef.current;
-        if (container && comments.length > 0) {
-            container.scrollTop = container.scrollHeight;
-        }
-    }, [comments.length]);
+        if (container && newestId) container.scrollTop = container.scrollHeight;
+    }, [newestId]);
 
-    async function submit(event: FormEvent<HTMLFormElement>) {
+    function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (saving) return;
-        setSaving(true);
-        setError("");
-        try {
-            const response = await fetch(`/api/photos/${photoId}/comments`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ body }),
-            });
-            const result: unknown = await response.json().catch(() => null);
-            if (!response.ok) {
-                const message = apiErrorSchema.safeParse(result);
-                throw new Error(
-                    message.success
-                        ? message.data.error
-                        : "The comment could not be saved.",
-                );
-            }
-            const comment = commentSchema.parse(result);
-            setComments((current) => [...current, comment]);
-            setBody("");
-        } catch (failure) {
-            setError(
-                failure instanceof Error
-                    ? failure.message
-                    : "The comment could not be saved.",
-            );
-        } finally {
-            setSaving(false);
-        }
+        if (!post.isPending) post.mutate(body);
     }
 
     return (
@@ -77,17 +78,41 @@ export function PhotoComments({
                 ref={scrollRef}
                 className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-6"
             >
-                {!comments.length && (
+                {isPending && (
+                    <output className="text-muted-foreground text-sm">
+                        Loading comments…
+                    </output>
+                )}
+                {loadError && !data && (
+                    <p role="alert" className="text-destructive text-sm">
+                        {loadError.message}
+                    </p>
+                )}
+                {comments?.length === 0 && (
                     <p className="text-muted-foreground text-sm">
                         No comments yet. Start the discussion.
                     </p>
+                )}
+                {hasNextPage && (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="mb-4 w-full"
+                        disabled={isFetchingNextPage}
+                        onClick={() => void fetchNextPage()}
+                    >
+                        {isFetchingNextPage
+                            ? "Loading…"
+                            : "Show earlier comments"}
+                    </Button>
                 )}
                 <ul
                     className="space-y-4"
                     aria-live="polite"
                     aria-relevant="additions"
                 >
-                    {comments.map((comment) => (
+                    {comments?.map((comment) => (
                         <li key={comment.id} className="space-y-2">
                             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                                 <span className="text-sm font-medium">
@@ -110,9 +135,7 @@ export function PhotoComments({
                 </ul>
             </div>
             <form
-                onSubmit={(event) => {
-                    void submit(event);
-                }}
+                onSubmit={submit}
                 className="bg-background shrink-0 space-y-3 border-t p-5 sm:p-6"
             >
                 <label htmlFor="comment-body" className="sr-only">
@@ -125,22 +148,22 @@ export function PhotoComments({
                     onChange={(event) => setBody(event.target.value)}
                     maxLength={2000}
                     required
-                    disabled={saving}
+                    disabled={post.isPending}
                     rows={3}
                     placeholder="Write a comment…"
                     className="max-h-32 overflow-y-auto"
                 />
-                {error && (
+                {post.error && (
                     <p role="alert" className="text-destructive text-sm">
-                        {error}
+                        {post.error.message}
                     </p>
                 )}
                 <Button
                     type="submit"
                     className="w-full"
-                    disabled={saving || !body.trim()}
+                    disabled={post.isPending || !body.trim()}
                 >
-                    {saving ? "Posting…" : "Post comment"}
+                    {post.isPending ? "Posting…" : "Post comment"}
                 </Button>
             </form>
         </section>

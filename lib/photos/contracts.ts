@@ -25,6 +25,14 @@ export const commentSchema = z.object({
 
 export type PhotoComment = z.infer<typeof commentSchema>;
 
+// A page of comments, oldest first; `nextCursor` loads the comments before it.
+export const commentPageSchema = z.object({
+    comments: z.array(commentSchema),
+    nextCursor: z.uuid().nullable(),
+});
+
+export type CommentPage = z.infer<typeof commentPageSchema>;
+
 export const photoDetailsSchema = coordinatesSchema.extend({
     id: z.uuid(),
     imageUrl: z.url(),
@@ -32,7 +40,6 @@ export const photoDetailsSchema = coordinatesSchema.extend({
     height: z.number().int().positive(),
     createdAt: z.iso.datetime(),
     aiDescription: z.string().nullable(),
-    comments: z.array(commentSchema),
 });
 
 export type PhotoDetails = z.infer<typeof photoDetailsSchema>;

@@ -4,7 +4,55 @@ import { z } from "zod";
 import { db } from "@/db";
 import { photos, comments } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
+import { getPhotoComments } from "@/lib/photos/comments";
 import { commentInputSchema } from "@/lib/photos/contracts";
+
+export async function GET(
+    request: Request,
+    { params }: { params: Promise<{ id: string }> },
+) {
+    try {
+        const { data: session, error } = await auth.getSession({
+            query: { disableCookieCache: "true" },
+        });
+        if (error)
+            return Response.json(
+                { error: "Unable to verify your session. Please try again." },
+                { status: 503 },
+            );
+        if (!session?.user)
+            return Response.json(
+                { error: "Sign in to view comments." },
+                { status: 401 },
+            );
+        const id = z.uuid().safeParse((await params).id);
+        const before = z
+            .uuid()
+            .optional()
+            .safeParse(
+                new URL(request.url).searchParams.get("before") ?? undefined,
+            );
+        if (!id.success || !before.success)
+            return Response.json(
+                { error: "Comments not found." },
+                { status: 404 },
+            );
+
+        return Response.json(
+            await getPhotoComments(id.data, { before: before.data }),
+            { headers: { "Cache-Control": "private, no-store" } },
+        );
+    } catch (error) {
+        unstable_rethrow(error);
+        console.error("[comments] Listing failed", {
+            name: error instanceof Error ? error.name : "UnknownError",
+        });
+        return Response.json(
+            { error: "The comments could not be loaded. Please try again." },
+            { status: 500 },
+        );
+    }
+}
 
 export async function POST(
     request: Request,
