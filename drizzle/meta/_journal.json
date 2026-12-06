@@ -29,6 +29,20 @@
       "when": 1796564129723,
       "tag": "0003_uploads-auth-user-reference",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796567224972,
+      "tag": "0004_postgis",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796567228775,
+      "tag": "0005_photo-locations",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { LngLatBounds, type GeoJSONSource } from "mapbox-gl";
+import { useMemo, useRef, useState } from "react";
 import Map, {
     Layer,
     NavigationControl,
@@ -14,11 +13,13 @@ import Map, {
 import "mapbox-gl/dist/mapbox-gl.css";
 import { env } from "@/lib/env";
 import { PhotoDetailsDialog } from "@/components/photos/photo-details-dialog";
-import type { PhotoLocations } from "@/lib/photos/locations";
+import { POINT_ZOOM } from "@/lib/photos/tile-config";
+import type { PhotoOverview } from "@/lib/photos/tiles";
 
 const clusters: LayerProps = {
     id: "photo-clusters",
     type: "circle",
+    "source-layer": "photos",
     filter: ["has", "point_count"],
     paint: {
         "circle-color": "#2dd4bf",
@@ -38,6 +39,7 @@ const clusters: LayerProps = {
 const clusterLabels: LayerProps = {
     id: "photo-cluster-labels",
     type: "symbol",
+    "source-layer": "photos",
     filter: ["has", "point_count"],
     layout: {
         "text-field": ["get", "point_count_abbreviated"],
@@ -49,6 +51,7 @@ const clusterLabels: LayerProps = {
 const points: LayerProps = {
     id: "photo-points",
     type: "circle",
+    "source-layer": "photos",
     filter: ["!", ["has", "point_count"]],
     paint: {
         "circle-color": "#2dd4bf",
@@ -59,10 +62,10 @@ const points: LayerProps = {
 };
 
 export default function MapCanvas({
-    data,
+    overview,
     descriptions,
 }: {
-    data: PhotoLocations;
+    overview: PhotoOverview;
     descriptions: Record<string, string>;
 }) {
     const mapRef = useRef<MapRef>(null);
@@ -70,70 +73,46 @@ export default function MapCanvas({
     const [selectedPhotoIds, setSelectedPhotoIds] = useState<string[]>([]);
     const [selectedIndex, setSelectedIndex] = useState(0);
     const [hovering, setHovering] = useState(false);
-    const [opening, setOpening] = useState(false);
-    const selectionRequest = useRef(0);
     const selectedPhotoId = selectedPhotoIds[selectedIndex];
 
-    const [loaded, setLoaded] = useState(false);
-
-    const fitPhotos = useCallback(
-        (duration = 500) => {
-            if (!data.features.length) return;
-            const bounds = new LngLatBounds();
-            for (const photo of data.features) {
-                const [longitude, latitude] = photo.geometry.coordinates;
-                bounds.extend([longitude, latitude]);
-            }
-            mapRef.current?.fitBounds(bounds, {
-                padding: { top: 48, bottom: 96, left: 48, right: 72 },
-                maxZoom: 14,
-                duration,
-            });
-        },
-        [data],
+    // A new version (after an upload) gives new tile URLs, so the map refetches.
+    const tiles = useMemo(
+        () => [
+            `${window.location.origin}/api/tiles/{z}/{x}/{y}?v=${encodeURIComponent(overview.version)}`,
+        ],
+        [overview.version],
     );
 
-    useEffect(() => {
-        if (loaded) fitPhotos(0);
-    }, [fitPhotos, loaded]);
+    // Start framed on all photos; the view isn't reset when more are added.
+    const [initialViewState] = useState(() =>
+        overview.bounds
+            ? {
+                  bounds: overview.bounds,
+                  fitBoundsOptions: {
+                      padding: { top: 48, bottom: 96, left: 48, right: 72 },
+                      maxZoom: 14,
+                  },
+              }
+            : { longitude: 0, latitude: 20, zoom: 1.5 },
+    );
 
     function handleMapClick(event: MapMouseEvent) {
-        const request = ++selectionRequest.current;
-        setOpening(false);
         const cluster = event.features?.find(
             (item) => item.layer?.id === "photo-clusters",
         );
+        // Clusters are built on the server, so clicking one zooms in until it splits.
         if (cluster) {
-            const clusterId: unknown = cluster.properties?.cluster_id;
-            const count: unknown = cluster.properties?.point_count;
-            const source = mapRef.current?.getSource<GeoJSONSource>("photos");
-            if (
-                !source ||
-                typeof clusterId !== "number" ||
-                typeof count !== "number"
-            )
-                return;
-            setOpening(true);
-            source.getClusterLeaves(clusterId, count, 0, (failure, leaves) => {
-                if (request !== selectionRequest.current) return;
-                setOpening(false);
-                if (failure || !leaves) {
-                    setError(
-                        "These photographs could not be opened. Please try again.",
-                    );
-                    return;
-                }
-                const ids: string[] = [];
-                for (const leaf of leaves) {
-                    const id: unknown = leaf.properties?.id;
-                    if (typeof id === "string") ids.push(id);
-                }
-                setSelectedIndex(0);
-                setSelectedPhotoIds([...new Set(ids)]);
+            const map = mapRef.current;
+            if (!map || cluster.geometry.type !== "Point") return;
+            const [longitude, latitude] = cluster.geometry.coordinates;
+            map.easeTo({
+                center: [longitude, latitude],
+                zoom: Math.min(map.getZoom() + 2, POINT_ZOOM),
             });
             return;
         }
 
+        // Photos taken at the same spot overlap, so open all of them.
         const ids: string[] = [];
         for (const feature of event.features ?? []) {
             if (feature.layer?.id !== "photo-points") continue;
@@ -152,15 +131,14 @@ export default function MapCanvas({
                 ref={mapRef}
                 mapboxAccessToken={env.NEXT_PUBLIC_MAPBOX_TOKEN}
                 mapStyle="mapbox://styles/mapbox/streets-v12"
-                initialViewState={{ longitude: 0, latitude: 20, zoom: 1.5 }}
+                initialViewState={initialViewState}
                 style={{ width: "100%", height: "100%" }}
                 interactiveLayerIds={["photo-clusters", "photo-points"]}
-                cursor={opening ? "progress" : hovering ? "pointer" : "grab"}
+                cursor={hovering ? "pointer" : "grab"}
                 onMouseMove={(event) =>
                     setHovering(Boolean(event.features?.length))
                 }
                 onMouseLeave={() => setHovering(false)}
-                onLoad={() => setLoaded(true)}
                 onClick={handleMapClick}
                 onError={(event) => {
                     const message =
@@ -173,11 +151,9 @@ export default function MapCanvas({
                 <ScaleControl unit="metric" />
                 <Source
                     id="photos"
-                    type="geojson"
-                    data={data}
-                    cluster
-                    clusterMaxZoom={14}
-                    clusterRadius={50}
+                    type="vector"
+                    tiles={tiles}
+                    maxzoom={POINT_ZOOM}
                 >
                     <Layer {...clusters} />
                     <Layer {...clusterLabels} />
@@ -198,10 +174,7 @@ export default function MapCanvas({
                             Math.min(selectedPhotoIds.length - 1, index + 1),
                         )
                     }
-                    onClose={() => {
-                        selectionRequest.current++;
-                        setSelectedPhotoIds([]);
-                    }}
+                    onClose={() => setSelectedPhotoIds([])}
                 />
             )}
             {error && (
@@ -212,7 +185,7 @@ export default function MapCanvas({
                     {error}
                 </p>
             )}
-            {!error && !data.features.length && (
+            {!error && overview.count === 0 && (
                 <p className="bg-background absolute top-4 left-4 max-w-[70%] rounded-lg border p-3 text-sm">
                     No photographs yet. Use the + button to upload your first
                     one.

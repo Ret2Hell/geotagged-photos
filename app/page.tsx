@@ -1,14 +1,14 @@
 import { Suspense } from "react";
 import { PhotoWorkspace } from "@/components/photos/photo-workspace";
-import { getPhotoLocations } from "@/lib/photos/locations";
+import { getPhotoOverview } from "@/lib/photos/tiles";
 import { requireSession } from "@/lib/auth/session";
 
 async function HomeContent() {
     await requireSession();
-    const locations = await getPhotoLocations();
+    const overview = await getPhotoOverview();
     return (
         <main aria-label="Photograph map" className="relative min-h-0 flex-1">
-            <PhotoWorkspace locations={locations} />
+            <PhotoWorkspace overview={overview} />
         </main>
     );
 }

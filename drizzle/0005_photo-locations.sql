@@ -1,0 +1,2 @@
+ALTER TABLE "photos" ADD COLUMN "location" geometry(point, 3857) GENERATED ALWAYS AS (ST_Transform(ST_SetSRID(ST_MakePoint("longitude", LEAST(GREATEST("latitude", -85.05112878), 85.05112878)), 4326), 3857)) STORED NOT NULL;--> statement-breakpoint
+CREATE INDEX "photos_location_idx" ON "photos" USING gist ("location");

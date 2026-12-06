@@ -5,9 +5,9 @@ import { Button } from "@/components/ui/button";
 import { PhotoMap } from "@/components/map/photo-map";
 import { UploadDialog } from "./upload-dialog";
 import { apiErrorSchema, descriptionSchema } from "@/lib/photos/contracts";
-import type { PhotoLocations } from "@/lib/photos/locations";
+import type { PhotoOverview } from "@/lib/photos/tiles";
 
-export function PhotoWorkspace({ locations }: { locations: PhotoLocations }) {
+export function PhotoWorkspace({ overview }: { overview: PhotoOverview }) {
     const [descriptions, setDescriptions] = useState<Record<string, string>>(
         {},
     );
@@ -48,7 +48,7 @@ export function PhotoWorkspace({ locations }: { locations: PhotoLocations }) {
 
     return (
         <>
-            <PhotoMap data={locations} descriptions={descriptions} />
+            <PhotoMap overview={overview} descriptions={descriptions} />
             <UploadDialog
                 onUploaded={(photoId) => {
                     void generateDescription(photoId);
