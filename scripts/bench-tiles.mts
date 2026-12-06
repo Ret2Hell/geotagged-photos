@@ -11,9 +11,6 @@ import {
     type TileCoordinates,
 } from "../lib/photos/tiles.ts";
 
-// Times map tiles at every zoom around the busiest area, like a user zooming in.
-// Run with `pn bench:tiles`; times include the network round trip to Neon.
-
 function tileAt(longitude: number, latitude: number, z: number) {
     const n = 2 ** z;
     const radians = (latitude * Math.PI) / 180;
@@ -23,7 +20,6 @@ function tileAt(longitude: number, latitude: number, z: number) {
     };
 }
 
-// A 3x3 block of tiles, about what one screen shows.
 function viewport(longitude: number, latitude: number, z: number) {
     const { x, y } = tileAt(longitude, latitude, z);
     const n = 2 ** z;
@@ -49,7 +45,6 @@ console.log(
     `${overview.result.count} photos; overview query ${overview.ms.toFixed(0)} ms`,
 );
 
-// The densest spot: the most photos in one ~1 km cell.
 const densest = await db.execute<{ longitude: number; latitude: number }>(sql`
     SELECT avg(longitude) AS longitude, avg(latitude) AS latitude
     FROM photos
@@ -66,7 +61,6 @@ console.log(
     `Busiest area: ${center.latitude.toFixed(4)}, ${center.longitude.toFixed(4)}\n`,
 );
 
-// Warm up the connection so the first zoom isn't penalised.
 await getPhotoTile({ z: 0, x: 0, y: 0 });
 
 console.log("zoom  tiles   p50 ms   p95 ms   max ms   largest tile");
@@ -76,7 +70,6 @@ let slowest: { ms: number; tile: TileCoordinates } = {
 };
 for (let z = 0; z <= POINT_ZOOM; z++) {
     const tiles = viewport(center.longitude, center.latitude, z);
-    // One zoom at a time, like a user zooming in.
     // oxlint-disable-next-line no-await-in-loop
     const runs = await Promise.all(
         tiles.map(async (tile) => ({
@@ -99,7 +92,6 @@ for (let z = 0; z <= POINT_ZOOM; z++) {
     );
 }
 
-// Database time alone, and whether the spatial index is used.
 const { z, x, y } = slowest.tile;
 const plan = await db.execute<{ "QUERY PLAN": string }>(
     sql`EXPLAIN (ANALYZE, FORMAT TEXT) ${photoTileQuery(slowest.tile)}`,

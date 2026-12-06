@@ -1,21 +1,11 @@
 import type { LayerProps, MapRef } from "react-map-gl/mapbox";
+import { CLUSTER_BADGES } from "@/lib/photos/tile-config";
 
-// Layers for the "photos" vector tiles. Clusters are badge symbols that always
-// show (the server already merges ones that would overlap). No layer has a
-// slot, so all of them draw above the base map, labels included. Single
-// photos are circles.
+// No layer has a slot, so all of them draw above the base map, labels included.
 
 const TEAL = "#0d9488";
 const TEAL_DARK = "#115e59";
 
-// Cluster badge sizes in CSS pixels, from fewest to most photos.
-const BADGES = [
-    { id: "photo-cluster-sm", size: 34 },
-    { id: "photo-cluster-md", size: 42 },
-    { id: "photo-cluster-lg", size: 52 },
-] as const;
-
-// Draws a teal disc with a white ring and soft shadow, at 2x for sharpness.
 function drawBadge(size: number) {
     const ratio = 2;
     const shadow = 6;
@@ -45,9 +35,8 @@ function drawBadge(size: number) {
     };
 }
 
-// Registers the cluster badges; call once the map's style has loaded.
 export function addPhotoImages(map: ReturnType<MapRef["getMap"]>) {
-    for (const { id, size } of BADGES) {
+    for (const { id, size } of CLUSTER_BADGES) {
         if (map.hasImage(id)) continue;
         const badge = drawBadge(size);
         if (badge)
@@ -64,16 +53,21 @@ export const clusters: LayerProps = {
         "icon-image": [
             "step",
             ["get", "point_count"],
-            BADGES[0].id,
-            100,
-            BADGES[1].id,
-            1000,
-            BADGES[2].id,
+            CLUSTER_BADGES[0].id,
+            CLUSTER_BADGES[1].minCount,
+            CLUSTER_BADGES[1].id,
+            CLUSTER_BADGES[2].minCount,
+            CLUSTER_BADGES[2].id,
         ],
         "text-field": ["get", "point_count_abbreviated"],
         "text-font": ["DIN Pro Bold", "Arial Unicode MS Bold"],
-        "text-size": ["step", ["get", "point_count"], 12, 1000, 13],
-        // Bigger clusters draw on top.
+        "text-size": [
+            "step",
+            ["get", "point_count"],
+            12,
+            CLUSTER_BADGES[2].minCount,
+            13,
+        ],
         "symbol-sort-key": ["get", "point_count"],
         "icon-allow-overlap": true,
         "text-allow-overlap": true,
@@ -111,7 +105,6 @@ export const points: LayerProps = {
     },
 };
 
-// A soft shadow under each photo, so points lift off the base map.
 export const pointShadows: LayerProps = {
     id: "photo-point-shadows",
     type: "circle",

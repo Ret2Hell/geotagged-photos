@@ -2,23 +2,22 @@ import "server-only";
 
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "../../db/index.ts";
-import { POINT_ZOOM } from "./tile-config.ts";
+import { POINT_ZOOM, TILE_SIZE } from "./tile-config.ts";
 
-// Each tile is split into a CELLS x CELLS grid; photos in a cell form one
-// cluster. 8 cells on a 512 px tile is 64 px, room for one cluster badge.
-const CELLS = 8;
-// Neighbouring cells closer than this (in tile pixels, of 512) are merged, so
-// cluster badges (up to 52 px wide) don't overlap.
+const CELL_PIXELS = 64;
+const CELLS = TILE_SIZE / CELL_PIXELS;
 const MERGE_PIXELS = 48;
-// Mapbox draws a globe up to about this zoom, then a flat map.
 const GLOBE_ZOOM = 5;
 const EXTENT = 4096;
 const WORLD_SIZE = 40_075_016.685_578_49;
 
+const groundDistancePosition = sql`ST_MakePoint(
+    ST_X(ST_Transform(position, 4326)) * cos(radians(ST_Y(ST_Transform(position, 4326)))),
+    ST_Y(ST_Transform(position, 4326))
+)`;
+
 export type TileCoordinates = { z: number; x: number; y: number };
 
-// SQL for one Mapbox Vector Tile with a "photos" layer. Single photos carry
-// their `id`; clusters carry `point_count` and `point_count_abbreviated`.
 export function photoTileQuery({ z, x, y }: TileCoordinates) {
     const tileSize = WORLD_SIZE / 2 ** z;
     const minX = -WORLD_SIZE / 2 + x * tileSize;
@@ -26,7 +25,6 @@ export function photoTileQuery({ z, x, y }: TileCoordinates) {
     const cellSize = tileSize / CELLS;
     const envelope = sql`ST_TileEnvelope(${z}, ${x}, ${y})`;
 
-    // At POINT_ZOOM and beyond every photo is its own group.
     if (z >= POINT_ZOOM)
         return tileFeatures(
             envelope,
@@ -37,24 +35,15 @@ export function photoTileQuery({ z, x, y }: TileCoordinates) {
             `,
         );
 
-    // Below it, photos are grouped by grid cell, then cells whose centres
-    // are within MERGE_PIXELS on screen are merged, weighted by photo count.
-    // Cells one cell beyond the tile take part, so clusters merge across tile
-    // edges; each merged group is kept only by the tile its centre falls in.
-    const pixelsToMetres = tileSize / 512;
-    // Zoomed out, Mapbox shows a globe, where distance on screen follows
-    // distance on the ground (Web Mercator stretches high latitudes), so
-    // merging uses longitude scaled by cos(latitude), in degrees.
     const globe = z <= GLOBE_ZOOM;
     const mergeDistance = globe
-        ? (MERGE_PIXELS * 360) / (512 * 2 ** z)
-        : MERGE_PIXELS * pixelsToMetres;
-    const mergePosition = globe
-        ? sql`ST_MakePoint(
-              ST_X(ST_Transform(position, 4326)) * cos(radians(ST_Y(ST_Transform(position, 4326)))),
-              ST_Y(ST_Transform(position, 4326))
-          )`
-        : sql`position`;
+        ? (MERGE_PIXELS * 360) / (TILE_SIZE * 2 ** z)
+        : MERGE_PIXELS * (tileSize / TILE_SIZE);
+    const mergePosition = globe ? groundDistancePosition : sql`position`;
+    const centreInThisTile = sql`
+        x >= ${minX} AND x < ${minX + tileSize}
+        AND y >= ${minY} AND y < ${minY + tileSize}
+    `;
     return tileFeatures(
         envelope,
         sql`
@@ -87,13 +76,11 @@ export function photoTileQuery({ z, x, y }: TileCoordinates) {
             )
             SELECT total, first_id, ST_SetSRID(ST_MakePoint(x, y), 3857) AS position
             FROM merged
-            WHERE x >= ${minX} AND x < ${minX + tileSize}
-                AND y >= ${minY} AND y < ${minY + tileSize}
+            WHERE ${centreInThisTile}
         `,
     );
 }
 
-// Encodes `groups` (total, first_id, position) as the tile's "photos" layer.
 function tileFeatures(envelope: SQL, groups: SQL) {
     return sql`
         WITH groups AS (${groups})
@@ -122,12 +109,17 @@ export async function getPhotoTile(coordinates: TileCoordinates) {
     return tile ? new Uint8Array(tile) : new Uint8Array();
 }
 
+export type LngLatBounds = [
+    west: number,
+    south: number,
+    east: number,
+    north: number,
+];
+
 export type PhotoOverview = {
     count: number;
-    // [west, south, east, north], or null when there are no photos.
-    bounds: [number, number, number, number] | null;
-    // Changes whenever photos are added or removed, so tile URLs can bust caches.
-    version: string;
+    bounds: LngLatBounds | null;
+    tileCacheKey: string;
 };
 
 export async function getPhotoOverview(): Promise<PhotoOverview> {
@@ -156,6 +148,6 @@ export async function getPhotoOverview(): Promise<PhotoOverview> {
             row && count > 0
                 ? [row.west ?? 0, row.south ?? 0, row.east ?? 0, row.north ?? 0]
                 : null,
-        version: `${count}-${row?.latest ?? ""}`,
+        tileCacheKey: `${count}-${row?.latest ?? ""}`,
     };
 }

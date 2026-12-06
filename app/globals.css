@@ -133,9 +133,12 @@
     }
 }
 
-/* Below the floating header; phones zoom with gestures, so the buttons hide. */
+.photo-map {
+    --site-header-height: 68px;
+}
+
 .photo-map .mapboxgl-ctrl-top-right {
-    top: 68px;
+    top: var(--site-header-height);
     right: 6px;
 
     @media (width < 40rem) {
@@ -184,7 +187,6 @@ file-pond {
     color-scheme: dark;
 }
 
-/* Indeterminate <progress> drawn as a spinning ring. */
 @property --arc-start {
     syntax: "<angle>";
     inherits: false;
@@ -278,8 +280,6 @@ progress.spinner:indeterminate::-moz-progress-bar {
     }
 }
 
-/* A just-uploaded photo: a "New" tag over a pulsing dot. The marker's
-   bottom is anchored on the photo, so the dot sits on its spot. */
 .new-photo-marker {
     display: flex;
     flex-direction: column;
@@ -305,11 +305,11 @@ progress.spinner:indeterminate::-moz-progress-bar {
 }
 
 .new-photo-dot {
+    --size: 20px;
     position: relative;
-    width: 20px;
-    height: 20px;
-    /* Half the dot below the anchor point, centring it on the photo. */
-    margin-bottom: -10px;
+    width: var(--size);
+    height: var(--size);
+    margin-bottom: calc(var(--size) / -2);
     border-radius: 50%;
     background: #0d9488;
     border: 3px solid #ffffff;

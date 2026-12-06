@@ -13,6 +13,8 @@ import {
 } from "drizzle-orm/pg-core";
 
 // Custom SQL adds user foreign keys without making Drizzle manage Neon Auth.
+const MERCATOR_MAX_LATITUDE = 85.05112878;
+
 export const photos = pgTable(
     "photos",
     {
@@ -30,12 +32,10 @@ export const photos = pgTable(
         createdAt: timestamp("created_at", { withTimezone: true })
             .notNull()
             .defaultNow(),
-        // Web Mercator position for map tiles, kept in sync by Postgres.
-        // Latitude is clamped because Mercator can't represent the poles.
         location: geometry({ type: "point", mode: "xy", srid: 3857 })
             .notNull()
             .generatedAlwaysAs(
-                sql`ST_Transform(ST_SetSRID(ST_MakePoint("longitude", LEAST(GREATEST("latitude", -85.05112878), 85.05112878)), 4326), 3857)`,
+                sql`ST_Transform(ST_SetSRID(ST_MakePoint("longitude", LEAST(GREATEST("latitude", ${sql.raw(String(-MERCATOR_MAX_LATITUDE))}), ${sql.raw(String(MERCATOR_MAX_LATITUDE))})), 4326), 3857)`,
             ),
     },
     (table) => [
@@ -83,7 +83,6 @@ export const comments = pgTable(
     ],
 );
 
-// Uploads the browser is sending straight to storage; a photo exists only once processed.
 export const uploads = pgTable(
     "uploads",
     {

@@ -17,16 +17,14 @@ import { addPhotoImages, clusters, pointShadows, points } from "./photo-layers";
 import { PhotoDetailsDialog } from "@/components/photos/photo-details-dialog";
 import { POINT_ZOOM } from "@/lib/photos/tile-config";
 import { prefetchPhoto } from "@/lib/photos/queries";
-import type { PhotoOverview } from "@/lib/photos/tiles";
+import type { LngLatBounds, PhotoOverview } from "@/lib/photos/tiles";
 
 declare global {
     interface Window {
-        // Set only with `?benchmark` in the URL, for `pn bench:map`.
         benchmarkMap?: MapRef["getMap"] extends () => infer M ? M : never;
     }
 }
 
-// Mapbox Standard with a calm, muted look, so the photo markers stand out.
 const BASEMAP_CONFIG = {
     basemap: {
         theme: "faded",
@@ -37,21 +35,19 @@ const BASEMAP_CONFIG = {
     },
 };
 
-// The zoom at which the globe fills most of the screen's shorter side
-// (Mapbox draws it about 177 * 2^zoom px wide). Not below 1.2: further out,
-// one tile covers the world and nearly every photo merges into one cluster.
+const GLOBE_WIDTH_AT_ZOOM_0 = 177;
+const GLOBE_SCREEN_SHARE = 0.85;
+const MIN_GLOBE_ZOOM = 1.2;
+
 function globeZoom() {
     const side = Math.min(window.innerWidth, window.innerHeight);
-    return Math.max(1.2, Math.log2((0.85 * side) / 177));
+    return Math.max(
+        MIN_GLOBE_ZOOM,
+        Math.log2((GLOBE_SCREEN_SHARE * side) / GLOBE_WIDTH_AT_ZOOM_0),
+    );
 }
 
-// Photos spread over most of the world: show the globe rather than fit them.
-function isWorldwide([west, south, east, north]: [
-    number,
-    number,
-    number,
-    number,
-]) {
+function isWorldwide([west, south, east, north]: LngLatBounds) {
     return east - west > 120 || north - south > 70;
 }
 
@@ -71,19 +67,16 @@ export default function MapCanvas({
     const [selectedPhotoIds, setSelectedPhotoIds] = useState<string[]>([]);
     const [selectedIndex, setSelectedIndex] = useState(0);
     const [hovering, setHovering] = useState(false);
-    // Photo layers wait for their cluster images, added once the style loads.
     const [imagesReady, setImagesReady] = useState(false);
     const selectedPhotoId = selectedPhotoIds[selectedIndex];
 
-    // A new version (after an upload) gives new tile URLs, so the map refetches.
     const tiles = useMemo(
         () => [
-            `${window.location.origin}/api/tiles/{z}/{x}/{y}?v=${encodeURIComponent(overview.version)}`,
+            `${window.location.origin}/api/tiles/{z}/{x}/{y}?v=${encodeURIComponent(overview.tileCacheKey)}`,
         ],
-        [overview.version],
+        [overview.tileCacheKey],
     );
 
-    // Start framed on all photos; the view isn't reset when more are added.
     const [initialViewState] = useState(() =>
         overview.bounds && !isWorldwide(overview.bounds)
             ? {
@@ -102,7 +95,6 @@ export default function MapCanvas({
               },
     );
 
-    // Fly to photos as they finish uploading, close enough to see each one.
     useEffect(() => {
         const map = mapRef.current;
         const [first] = newPhotos;
@@ -130,13 +122,11 @@ export default function MapCanvas({
         );
     }, [newPhotos]);
 
-    // Warm the next photo in a stack so "Next" opens instantly.
     const nextPhotoId = selectedPhotoIds[selectedIndex + 1];
     useEffect(() => {
         if (nextPhotoId) void prefetchPhoto(queryClient, nextPhotoId);
     }, [nextPhotoId, queryClient]);
 
-    // Highlights the photo under the pointer (photo ids are promoted to feature ids).
     function setHoverState(photoId: string | null, hover: boolean) {
         if (!photoId) return;
         mapRef.current?.setFeatureState(
@@ -145,7 +135,6 @@ export default function MapCanvas({
         );
     }
 
-    // Start loading a photo as soon as the pointer rests on it.
     function handleMouseMove(event: MapMouseEvent) {
         setHovering(Boolean(event.features?.length));
         const photo = event.features?.find(
@@ -164,7 +153,6 @@ export default function MapCanvas({
         const cluster = event.features?.find(
             (item) => item.layer?.id === "photo-clusters",
         );
-        // Clusters are built on the server, so clicking one zooms in until it splits.
         if (cluster) {
             const map = mapRef.current;
             if (!map || cluster.geometry.type !== "Point") return;
@@ -176,7 +164,6 @@ export default function MapCanvas({
             return;
         }
 
-        // Photos taken at the same spot overlap, so open all of them.
         const ids: string[] = [];
         for (const feature of event.features ?? []) {
             if (feature.layer?.id !== "photo-points") continue;
@@ -246,7 +233,6 @@ export default function MapCanvas({
                         latitude={photo.latitude}
                         anchor="bottom"
                         onClick={(event) => {
-                            // Don't let the map handle this click as well.
                             event.originalEvent.stopPropagation();
                             setSelectedIndex(0);
                             setSelectedPhotoIds([photo.id]);

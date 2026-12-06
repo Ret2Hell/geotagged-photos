@@ -4,13 +4,6 @@ import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { chromium, type Page } from "playwright-core";
 
-// Drives the real map in Chromium and measures rendering: time until the map
-// is drawn, frame times while flying, panning and zooming, tile traffic,
-// memory, and the time from clicking a photo to seeing its image.
-//
-// Run against a production build with seeded photos (`pn db:seed`):
-//   pn build && pn start
-//   pn bench:map   (BENCH_EMAIL and BENCH_PASSWORD from the environment or .env.local)
 // Runs headed by default, so WebGL uses the real GPU; --headless falls back to
 // software rendering and its frame times are not representative.
 
@@ -42,11 +35,10 @@ if (!email || !password) {
 const runs = Number.parseInt(values.runs, 10);
 const baseUrl = values.url.replace(/\/$/, "");
 
-// The seed script's hotspot, where most photos are.
 const HOTSPOT: [number, number] = [6.7717, 48.8744];
 const VIEWPORT = { width: 1440, height: 900 };
+const TWO_FRAMES_AT_60_FPS_MS = 33.4;
 
-// Use a local Chromium when there is one; otherwise Playwright's own.
 const executablePath =
     process.env.CHROMIUM_PATH ??
     ["/usr/bin/chromium", "/usr/bin/google-chrome"].find((path) =>
@@ -59,7 +51,6 @@ const browser = await chromium.launch({
     args: ["--ignore-gpu-blocklist", "--enable-gpu-rasterization"],
 });
 
-// Sign in once and reuse the session, so every run starts with a cold cache.
 const login = await browser.newContext({ viewport: VIEWPORT });
 const loginPage = await login.newPage();
 await loginPage.goto(`${baseUrl}/auth/sign-in`);
@@ -70,7 +61,6 @@ await loginPage.waitForURL(`${baseUrl}/`, { timeout: 30_000 });
 const storageState = await login.storageState();
 await login.close();
 
-// Frame and long-task recorders, installed before the app loads.
 function installRecorders() {
     const bench = {
         recording: false,
@@ -93,7 +83,6 @@ function installRecorders() {
     }).observe({ type: "longtask", buffered: true });
 }
 
-// Resolves once the map has finished moving and drawn all visible tiles.
 const waitForIdle = (page: Page) =>
     page.evaluate(
         () =>
@@ -116,7 +105,6 @@ type FrameStats = {
     longTaskMs: number;
 };
 
-// Records frames while `move` runs and the map settles afterwards.
 async function measureMovement(
     page: Page,
     move: () => Promise<void>,
@@ -145,15 +133,13 @@ async function measureMovement(
     return {
         fps: span > 0 ? (recorded.frames.length - 1) / (span / 1000) : 0,
         p95FrameMs: gaps.at(Math.floor(gaps.length * 0.95)) ?? 0,
-        // Frames that took more than two 60 Hz frames.
-        slowFrames: gaps.filter((gap) => gap > 33.4).length,
+        slowFrames: gaps.filter((gap) => gap > TWO_FRAMES_AT_60_FPS_MS).length,
         longTasks: recorded.longTasks.length,
         longTaskMs: recorded.longTasks.reduce((sum, t) => sum + t.duration, 0),
         settleMs: Math.max(0, idleAt - movedAt),
     };
 }
 
-// Animates the map and waits for the animation's end.
 const animate = (
     page: Page,
     action: "flyTo" | "easeTo",
@@ -193,14 +179,11 @@ async function benchmarkRun() {
         if (request.url().includes("/api/tiles/")) tiles.cancelled++;
     });
 
-    // 1. Load: navigation until the map has drawn its first full view.
     await page.goto(`${baseUrl}/?benchmark`);
     await page.waitForFunction(() => window.benchmarkMap !== undefined, null, {
         timeout: 60_000,
     });
     const mapIdleMs = await waitForIdle(page);
-    // Time until the server finished streaming the page, including the
-    // parts that wait on the session check and database.
     const pageResponseMs = await page.evaluate(() => {
         const [navigation] = performance.getEntriesByType("navigation");
         return navigation instanceof PerformanceNavigationTiming
@@ -208,18 +191,15 @@ async function benchmarkRun() {
             : 0;
     });
 
-    // 2. Fly from the whole world into the hotspot, down to single photos.
     const flyIn = await measureMovement(page, () =>
         animate(page, "flyTo", { center: HOTSPOT, zoom: 15, duration: 6000 }),
     );
 
-    // 3. Pan around the hotspot at city zoom.
     await animate(page, "easeTo", { center: HOTSPOT, zoom: 12, duration: 500 });
     await waitForIdle(page);
     const pan = await measureMovement(page, async () => {
         for (let step = 0; step < 8; step++) {
             const angle = (step / 8) * 2 * Math.PI;
-            // Each step continues from where the last one ended.
             // oxlint-disable-next-line no-await-in-loop
             await animate(page, "easeTo", {
                 center: [
@@ -232,7 +212,6 @@ async function benchmarkRun() {
         }
     });
 
-    // 4. Click a photo and time until its image is on screen.
     await animate(page, "easeTo", { center: HOTSPOT, zoom: 15, duration: 500 });
     await waitForIdle(page);
     const point = await page.evaluate(() => {
@@ -265,7 +244,6 @@ async function benchmarkRun() {
         await page.keyboard.press("Escape");
     }
 
-    // 5. Zoom back out to the whole world.
     const zoomOut = await measureMovement(page, () =>
         animate(page, "flyTo", { center: HOTSPOT, zoom: 1.5, duration: 4000 }),
     );
@@ -294,7 +272,6 @@ async function benchmarkRun() {
 type RunResult = Awaited<ReturnType<typeof benchmarkRun>>;
 const results: RunResult[] = [];
 for (let run = 1; run <= runs; run++) {
-    // Runs are sequential so they don't compete for the GPU.
     // oxlint-disable-next-line no-await-in-loop
     const result = await benchmarkRun();
     results.push(result);
