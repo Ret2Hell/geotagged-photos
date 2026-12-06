@@ -27,22 +27,23 @@ export function UploadDialog({
             <DialogTrigger
                 render={
                     <Button
-                        size="icon-lg"
-                        className="absolute right-6 bottom-8 z-10 size-14 rounded-full shadow-lg"
-                        aria-label="Upload a photograph"
-                        title="Upload a photograph"
+                        size="lg"
+                        className="absolute right-4 bottom-10 z-10 size-14 rounded-full px-0 shadow-lg sm:right-6 sm:h-12 sm:w-auto sm:gap-2 sm:px-5 sm:text-base"
                     />
                 }
             >
                 <HugeiconsIcon
                     icon={Add01Icon}
-                    className="size-6"
+                    className="size-6 sm:size-5"
                     aria-hidden="true"
                 />
+                <span className="sr-only sm:not-sr-only">Upload photos</span>
             </DialogTrigger>
             <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
                 <DialogHeader>
-                    <DialogTitle>Upload photographs</DialogTitle>
+                    <DialogTitle className="text-lg font-semibold">
+                        Upload photographs
+                    </DialogTitle>
                 </DialogHeader>
                 <PhotoPond
                     onUploaded={(photoId) => {
