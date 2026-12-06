@@ -60,13 +60,14 @@ export async function POST(
             );
         }
 
-        const abortSignal = AbortSignal.timeout(20000);
+        // Separate budgets so a slow download can't eat into AI generation time.
+        const storageSignal = AbortSignal.timeout(5000);
         const object = await storage.send(
             new GetObjectCommand({
                 Bucket: env.NEON_STORAGE_BUCKET,
                 Key: photo.objectKey,
             }),
-            { abortSignal },
+            { abortSignal: storageSignal },
         );
         if (object.ContentLength && object.ContentLength > MAX_PHOTO_BYTES) {
             return Response.json(
@@ -85,7 +86,7 @@ export async function POST(
         const description = await describePhoto(
             image,
             photo.contentType,
-            abortSignal,
+            AbortSignal.timeout(20000),
         );
         await db
             .update(photos)
