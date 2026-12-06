@@ -8,7 +8,7 @@ import {
     PutObjectCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { and, eq } from "drizzle-orm";
+import { and, eq, lt } from "drizzle-orm";
 import sharp from "sharp";
 import { z } from "zod";
 import { db } from "../../db/index.ts";
@@ -18,6 +18,9 @@ import { storage } from "../storage/client.ts";
 import { DISPLAY_MAX_DIMENSION, uploadRequestSchema } from "./validation.ts";
 
 const UPLOAD_URL_TTL_SECONDS = 15 * 60;
+// Well past the upload URL's lifetime, so only abandoned uploads are removed.
+const STALE_UPLOAD_MS = 24 * 60 * 60 * 1000;
+const CLEANUP_BATCH_SIZE = 100;
 // Bounds decoding memory; covers 200-megapixel phone cameras.
 const MAX_INPUT_PIXELS = 200_000_000;
 
@@ -154,7 +157,7 @@ export async function completeUpload(
         throw error;
     }
 
-    // The photo is saved; a failure from here only leaves the upload record behind.
+    // The photo is saved; leftovers from here are retried by the cleanup job.
     await discardUpload(upload).catch(() =>
         console.error("[uploads] Cleanup after completion failed", {
             uploadId: upload.id,
@@ -169,6 +172,20 @@ export async function cancelUpload(ownerId: string, id: string) {
         .from(uploads)
         .where(and(eq(uploads.id, id), eq(uploads.ownerId, ownerId)));
     if (upload) await discardUpload(upload);
+}
+
+export async function cleanupStaleUploads() {
+    const stale = await db
+        .select()
+        .from(uploads)
+        .where(lt(uploads.createdAt, new Date(Date.now() - STALE_UPLOAD_MS)))
+        .limit(CLEANUP_BATCH_SIZE);
+    const results = await Promise.allSettled(stale.map(discardUpload));
+    return {
+        removed: results.filter((result) => result.status === "fulfilled")
+            .length,
+        failed: results.filter((result) => result.status === "rejected").length,
+    };
 }
 
 // Auto-rotates, strips all metadata (including GPS) and shrinks the photo for display.
@@ -196,7 +213,7 @@ async function createDisplayCopy(original: Uint8Array) {
     }
 }
 
-// Removes the original before its row, so the row still points at any file left behind.
+// Removes the original before its row, so a failed delete is retried later.
 async function discardUpload(upload: Upload) {
     await deleteObject(upload.objectKey);
     await db.delete(uploads).where(eq(uploads.id, upload.id));

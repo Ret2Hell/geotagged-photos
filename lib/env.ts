@@ -13,6 +13,7 @@ export const env = createEnv({
         NEON_STORAGE_BUCKET: z.string().trim().min(1).max(255),
         CEREBRAS_API_KEY: z.string().trim().min(1).optional(),
         GOOGLE_GENERATIVE_AI_API_KEY: z.string().trim().min(1).optional(),
+        CRON_SECRET: z.string().trim().min(16).optional(),
         NODE_ENV: z
             .enum(["development", "production", "test"])
             .default("development"),
@@ -31,6 +32,7 @@ export const env = createEnv({
         NEON_STORAGE_BUCKET: process.env.NEON_STORAGE_BUCKET,
         CEREBRAS_API_KEY: process.env.CEREBRAS_API_KEY,
         GOOGLE_GENERATIVE_AI_API_KEY: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+        CRON_SECRET: process.env.CRON_SECRET,
         NEXT_PUBLIC_MAPBOX_TOKEN: process.env.NEXT_PUBLIC_MAPBOX_TOKEN,
         NODE_ENV: process.env.NODE_ENV,
     },
