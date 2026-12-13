@@ -17,7 +17,7 @@ import { addPhotoImages, clusters, pointShadows, points } from "./photo-layers";
 import { PhotoDetailsDialog } from "@/components/photos/photo-details-dialog";
 import { POINT_ZOOM } from "@/lib/photos/tile-config";
 import { prefetchPhoto } from "@/lib/photos/queries";
-import type { LngLatBounds, PhotoOverview } from "@/lib/photos/tiles";
+import type { LngLatBounds, PhotoOverview } from "@/lib/photos/overview";
 
 declare global {
     interface Window {

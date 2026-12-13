@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { Spinner } from "@/components/ui/spinner";
-import type { PhotoOverview } from "@/lib/photos/tiles";
+import type { PhotoOverview } from "@/lib/photos/overview";
 import type { NewPhoto } from "./map-canvas";
 
 const MapCanvas = dynamic(() => import("./map-canvas"), {

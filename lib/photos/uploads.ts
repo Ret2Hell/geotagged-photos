@@ -1,61 +1,24 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
 import {
     DeleteObjectCommand,
     GetObjectCommand,
     HeadObjectCommand,
     PutObjectCommand,
 } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { and, eq, lt } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import sharp from "sharp";
-import { z } from "zod";
 import { db } from "../../db/index.ts";
 import { photos, uploads, type Upload } from "../../db/schema.ts";
 import { env } from "../env.ts";
 import { storage } from "../storage/client.ts";
-import { DISPLAY_MAX_DIMENSION, uploadRequestSchema } from "./validation.ts";
+import { DISPLAY_MAX_DIMENSION } from "./validation.ts";
 
-const UPLOAD_URL_TTL_SECONDS = 15 * 60;
-const STALE_UPLOAD_MS = 24 * 60 * 60 * 1000;
-const CLEANUP_BATCH_SIZE = 100;
 const MAX_INPUT_PIXELS = 200_000_000;
 
 type UploadResult =
     | { ok: true; id: string }
     | { ok: false; status: number; error: string };
-
-export async function createUpload(
-    ownerId: string,
-    input: z.infer<typeof uploadRequestSchema>,
-) {
-    const id = randomUUID();
-    const objectKey = `uploads/${ownerId}/${id}.jpg`;
-    await db.insert(uploads).values({
-        id,
-        ownerId,
-        objectKey,
-        latitude: input.latitude,
-        longitude: input.longitude,
-        byteSize: input.byteSize,
-    });
-    // Signing the size and type makes storage reject any other body.
-    const uploadUrl = await getSignedUrl(
-        storage,
-        new PutObjectCommand({
-            Bucket: env.NEON_STORAGE_BUCKET,
-            Key: objectKey,
-            ContentType: "image/jpeg",
-            ContentLength: input.byteSize,
-        }),
-        {
-            expiresIn: UPLOAD_URL_TTL_SECONDS,
-            signableHeaders: new Set(["content-type", "content-length"]),
-        },
-    );
-    return { id, uploadUrl };
-}
 
 export async function completeUpload(
     ownerId: string,
@@ -138,30 +101,6 @@ export async function completeUpload(
         }),
     );
     return { ok: true, id: upload.id };
-}
-
-export async function cancelUpload(ownerId: string, id: string) {
-    const [upload] = await db
-        .select()
-        .from(uploads)
-        .where(and(eq(uploads.id, id), eq(uploads.ownerId, ownerId)));
-    if (upload) await deleteUploadFileThenRow(upload);
-}
-
-export async function cleanupStaleUploads() {
-    const stale = await db
-        .select()
-        .from(uploads)
-        .where(lt(uploads.createdAt, new Date(Date.now() - STALE_UPLOAD_MS)))
-        .limit(CLEANUP_BATCH_SIZE);
-    const results = await Promise.allSettled(
-        stale.map(deleteUploadFileThenRow),
-    );
-    return {
-        removed: results.filter((result) => result.status === "fulfilled")
-            .length,
-        failed: results.filter((result) => result.status === "rejected").length,
-    };
 }
 
 // Auto-rotates, strips all metadata (including GPS) and shrinks the photo for display.

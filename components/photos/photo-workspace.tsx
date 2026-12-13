@@ -9,7 +9,7 @@ import { UploadDialog } from "./upload-dialog";
 import { apiErrorSchema, descriptionSchema } from "@/lib/photos/contracts";
 import { photoQuery, setPhotoDescription } from "@/lib/photos/queries";
 import type { NewPhoto } from "@/components/map/map-canvas";
-import type { PhotoOverview } from "@/lib/photos/tiles";
+import type { PhotoOverview } from "@/lib/photos/overview";
 
 const NEW_PHOTO_MS = 20_000;
 

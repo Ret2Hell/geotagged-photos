@@ -1,0 +1,128 @@
+{
+    "label": "typescript-baseline",
+    "date": "2026-12-13T10:49:57.106Z",
+    "baseUrl": "http://localhost:3000",
+    "duration": "20s",
+    "results": [
+        {
+            "name": "tile z2 (widest)",
+            "path": "/api/tiles/2/2/1",
+            "concurrency": 10,
+            "requestsPerSec": 56.2,
+            "p50Ms": 154.6,
+            "p99Ms": 338.6,
+            "successRate": 1,
+            "statusCodes": {
+                "200": 1114
+            }
+        },
+        {
+            "name": "tile z2 (widest)",
+            "path": "/api/tiles/2/2/1",
+            "concurrency": 50,
+            "requestsPerSec": 71.3,
+            "p50Ms": 698.6,
+            "p99Ms": 1272.2,
+            "successRate": 1,
+            "statusCodes": {
+                "200": 1377
+            }
+        },
+        {
+            "name": "tile z8 (busiest)",
+            "path": "/api/tiles/8/132/88",
+            "concurrency": 10,
+            "requestsPerSec": 164.8,
+            "p50Ms": 59.1,
+            "p99Ms": 79.4,
+            "successRate": 1,
+            "statusCodes": {
+                "200": 3287
+            }
+        },
+        {
+            "name": "tile z8 (busiest)",
+            "path": "/api/tiles/8/132/88",
+            "concurrency": 50,
+            "requestsPerSec": 454.8,
+            "p50Ms": 109.3,
+            "p99Ms": 189.6,
+            "successRate": 1,
+            "statusCodes": {
+                "200": 9047
+            }
+        },
+        {
+            "name": "tile z15 (points)",
+            "path": "/api/tiles/15/17000/11270",
+            "concurrency": 10,
+            "requestsPerSec": 160.9,
+            "p50Ms": 56.1,
+            "p99Ms": 142.2,
+            "successRate": 1,
+            "statusCodes": {
+                "200": 3208
+            }
+        },
+        {
+            "name": "tile z15 (points)",
+            "path": "/api/tiles/15/17000/11270",
+            "concurrency": 50,
+            "requestsPerSec": 187.1,
+            "p50Ms": 250.8,
+            "p99Ms": 961.5,
+            "successRate": 1,
+            "statusCodes": {
+                "200": 3693
+            }
+        },
+        {
+            "name": "photo details",
+            "path": "/api/photos/931a65f3-2bf0-43e2-9fb9-c402963102d7",
+            "concurrency": 10,
+            "requestsPerSec": 155.8,
+            "p50Ms": 63.8,
+            "p99Ms": 85.2,
+            "successRate": 1,
+            "statusCodes": {
+                "200": 3107
+            }
+        },
+        {
+            "name": "photo details",
+            "path": "/api/photos/931a65f3-2bf0-43e2-9fb9-c402963102d7",
+            "concurrency": 50,
+            "requestsPerSec": 447.5,
+            "p50Ms": 112,
+            "p99Ms": 166.4,
+            "successRate": 1,
+            "statusCodes": {
+                "200": 8901
+            }
+        },
+        {
+            "name": "comments page",
+            "path": "/api/photos/931a65f3-2bf0-43e2-9fb9-c402963102d7/comments",
+            "concurrency": 10,
+            "requestsPerSec": 178.9,
+            "p50Ms": 55,
+            "p99Ms": 68.1,
+            "successRate": 1,
+            "statusCodes": {
+                "200": 3569
+            }
+        },
+        {
+            "name": "comments page",
+            "path": "/api/photos/931a65f3-2bf0-43e2-9fb9-c402963102d7/comments",
+            "concurrency": 50,
+            "requestsPerSec": 786.7,
+            "p50Ms": 60.7,
+            "p99Ms": 124.3,
+            "successRate": 1,
+            "statusCodes": {
+                "200": 15686
+            }
+        }
+    ]
+}

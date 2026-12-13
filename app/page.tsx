@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { PhotoWorkspace } from "@/components/photos/photo-workspace";
-import { getPhotoOverview } from "@/lib/photos/tiles";
+import { getPhotoOverview } from "@/lib/photos/overview";
 import { requireSession } from "@/lib/auth/session";
 
 async function HomeContent() {

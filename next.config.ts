@@ -12,6 +12,10 @@ const nextConfig: NextConfig = {
             },
         },
     },
+    experimental: {
+        agentUpgrade: false,
+        goRoutes: true,
+    },
 };
 
 export default nextConfig;

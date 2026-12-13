@@ -14,10 +14,6 @@ export const descriptionSchema = z.object({
     description: z.string().min(1).max(2000),
 });
 
-export const commentInputSchema = z.object({
-    body: z.string().trim().min(1).max(2000),
-});
-
 export const commentSchema = z.object({
     id: z.uuid(),
     body: z.string(),
@@ -31,8 +27,6 @@ export const commentPageSchema = z.object({
     newestFirst: z.array(commentSchema),
     nextCursor: z.uuid().nullable(),
 });
-
-export type CommentPage = z.infer<typeof commentPageSchema>;
 
 export const photoDetailsSchema = coordinatesSchema.extend({
     id: z.uuid(),

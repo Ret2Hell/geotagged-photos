@@ -13,10 +13,10 @@ env:
     DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
     NEON_AUTH_BASE_URL: https://auth.example.com
     NEON_AUTH_COOKIE_SECRET: ci-placeholder-cookie-secret-0123456789abcdef
-    AWS_ENDPOINT_URL_S3: https://s3.example.com
-    AWS_REGION: us-east-1
-    AWS_ACCESS_KEY_ID: ci
-    AWS_SECRET_ACCESS_KEY: ci
+    NEON_STORAGE_ENDPOINT: https://s3.example.com
+    NEON_STORAGE_REGION: us-east-1
+    NEON_STORAGE_ACCESS_KEY_ID: ci
+    NEON_STORAGE_SECRET_ACCESS_KEY: ci
     NEON_STORAGE_BUCKET: ci
     NEXT_PUBLIC_MAPBOX_TOKEN: pk.ci-placeholder
 
