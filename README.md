@@ -195,7 +195,7 @@ sequenceDiagram
 - **Uploads:** GPS-tagged JPEGs only, up to 50 MB. The server keeps a display copy of at most 2048 pixels per side with all metadata removed; full-resolution originals are not retained. A failed upload restarts from the beginning.
 - **Visibility:** All authenticated users can view shared photos and comments; there are no per-photo privacy controls.
 - **AI descriptions:** May be inaccurate or unavailable due to API errors, quotas, or timeouts. Generation is best-effort, without durable background jobs or automatic retries.
-- **Scale:** Designed for and benchmarked at 50,000 photos, from a single developer machine; production latency and many concurrent users are not measured. Clusters are grid-based, so photos near a tile edge can form two neighbouring clusters, and clicking a cluster zooms in rather than listing its photos.
+- **Scale:** Designed for and benchmarked at 50,000 photos, from a single developer machine; production latency and many concurrent users are not measured. Clusters start from a grid, and neighbouring cells are merged so badges don't overlap, across tile edges too. Each tile only looks one cell beyond its edge, so a long chain of nearby clusters can occasionally be grouped differently by two neighbouring tiles. Clicking a cluster zooms in rather than listing its photos.
 - **Quality assurance:** No automated test suite or CI pipeline is configured; verification currently relies on manual checks and local lint, typecheck, and build commands.
 
 ## Time estimate
