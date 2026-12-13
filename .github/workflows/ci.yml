@@ -7,6 +7,19 @@ on:
 
 permissions: {}
 
+# Placeholders for the env check in lib/env.ts, which next.config.ts imports:
+# every next command (typegen, build) validates them. Nothing connects to them.
+env:
+    DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+    NEON_AUTH_BASE_URL: https://auth.example.com
+    NEON_AUTH_COOKIE_SECRET: ci-placeholder-cookie-secret-0123456789abcdef
+    AWS_ENDPOINT_URL_S3: https://s3.example.com
+    AWS_REGION: us-east-1
+    AWS_ACCESS_KEY_ID: ci
+    AWS_SECRET_ACCESS_KEY: ci
+    NEON_STORAGE_BUCKET: ci
+    NEXT_PUBLIC_MAPBOX_TOKEN: pk.ci-placeholder
+
 concurrency:
     group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -36,16 +49,6 @@ jobs:
         timeout-minutes: 15
         permissions:
             contents: read
-        env:
-            DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
-            NEON_AUTH_BASE_URL: https://auth.example.com
-            NEON_AUTH_COOKIE_SECRET: ci-placeholder-cookie-secret-0123456789abcdef
-            AWS_ENDPOINT_URL_S3: https://s3.example.com
-            AWS_REGION: us-east-1
-            AWS_ACCESS_KEY_ID: ci
-            AWS_SECRET_ACCESS_KEY: ci
-            NEON_STORAGE_BUCKET: ci
-            NEXT_PUBLIC_MAPBOX_TOKEN: pk.ci-placeholder
         steps:
             - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
               with:
