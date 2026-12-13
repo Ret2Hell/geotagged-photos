@@ -14,6 +14,7 @@ const nextConfig: NextConfig = {
     },
     experimental: {
         agentUpgrade: false,
+        goRoutes: true,
     },
 };
 

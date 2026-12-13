@@ -20,6 +20,7 @@ const { values } = parseArgs({
         warmup: { type: "string", default: "3s" },
         concurrency: { type: "string", default: "10,50" },
         label: { type: "string", default: "run" },
+        only: { type: "string" },
         out: { type: "string" },
     },
 });
@@ -55,13 +56,33 @@ if (!photoId) {
     process.exit(1);
 }
 
-const cases = [
-    { name: "tile z2 (widest)", path: `/api/tiles/${tileAt(HOTSPOT, 2)}` },
-    { name: "tile z8 (busiest)", path: `/api/tiles/${tileAt(HOTSPOT, 8)}` },
-    { name: "tile z15 (points)", path: `/api/tiles/${tileAt(HOTSPOT, 15)}` },
+// The map requests tiles with the overview's cache key, as in getPhotoOverview.
+const [overview] = await sql`
+    SELECT count(*)::int AS count, max(created_at)::text AS latest FROM photos
+`;
+const tileVersion = encodeURIComponent(
+    `${overview?.count ?? 0}-${overview?.latest ?? ""}`,
+);
+const tile = (zoom: number) =>
+    `/api/tiles/${tileAt(HOTSPOT, zoom)}?v=${tileVersion}`;
+// A random version per request, so no request is served from a tile cache.
+const uncachedTile = (zoom: number) =>
+    `/api/tiles/${tileAt(HOTSPOT, zoom)}\\?v=[a-z0-9]{16}`;
+
+type Case = { name: string; path: string; randomUrl?: boolean };
+const allCases: Case[] = [
+    { name: "tile z2 (widest)", path: tile(2) },
+    { name: "tile z8 (busiest)", path: tile(8) },
+    { name: "tile z15 (points)", path: tile(15) },
+    { name: "tile z2 uncached", path: uncachedTile(2), randomUrl: true },
+    { name: "tile z8 uncached", path: uncachedTile(8), randomUrl: true },
+    { name: "tile z15 uncached", path: uncachedTile(15), randomUrl: true },
     { name: "photo details", path: `/api/photos/${photoId}` },
     { name: "comments page", path: `/api/photos/${photoId}/comments` },
 ];
+const cases = values.only
+    ? allCases.filter(({ name }) => name.includes(values.only ?? ""))
+    : allCases;
 
 const cookies = new Map<string, string>();
 function storeCookies(response: Response) {
@@ -101,10 +122,15 @@ const ohaResult = z.object({
     statusCodeDistribution: z.record(z.string(), z.number()),
 });
 
-async function oha(url: string, concurrency: number, duration: string) {
+async function oha(
+    { path, randomUrl }: Case,
+    concurrency: number,
+    duration: string,
+) {
     const { stdout } = await run(
         "oha",
         [
+            ...(randomUrl ? ["--rand-regex-url"] : []),
             "--no-tui",
             "--output-format",
             "json",
@@ -114,7 +140,7 @@ async function oha(url: string, concurrency: number, duration: string) {
             String(concurrency),
             "-H",
             `Cookie: ${cookieHeader()}`,
-            url,
+            `${baseUrl}${path}`,
         ],
         { maxBuffer: 64 * 1024 * 1024 },
     );
@@ -123,16 +149,13 @@ async function oha(url: string, concurrency: number, duration: string) {
 
 const concurrencies = values.concurrency.split(",").map(Number);
 const results = [];
-for (const { name, path } of cases) {
+for (const benchCase of cases) {
+    const { name, path } = benchCase;
     for (const concurrency of concurrencies) {
         /* oxlint-disable no-await-in-loop -- runs must not overlap */
         await refreshSession();
-        await oha(`${baseUrl}${path}`, concurrency, values.warmup);
-        const result = await oha(
-            `${baseUrl}${path}`,
-            concurrency,
-            values.duration,
-        );
+        await oha(benchCase, concurrency, values.warmup);
+        const result = await oha(benchCase, concurrency, values.duration);
         /* oxlint-enable no-await-in-loop */
         const ms = (key: string) =>
             Math.round((result.latencyPercentiles[key] ?? 0) * 10_000) / 10;

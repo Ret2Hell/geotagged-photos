@@ -1,6 +1,7 @@
 [tools]
 node = "lts"
 pnpm = "12"
+go = "1.27"
 hk = "2.16.0"
 gitleaks = "latest"
 jactionlint = "2.7.1"
@@ -11,16 +12,19 @@ oha = "latest"
 lockfile = true
 
 [tasks.install]
-description = "Install locked pnpm dependencies"
+description = "Install locked pnpm and Go dependencies"
 sources = [
     "package.json",
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml",
+    "go.mod",
+    "go.sum",
     "mise.toml",
     "mise.lock",
 ]
 outputs = ["node_modules/.modules.yaml"]
-run = "pn install --frozen-lockfile"
+# Next.js builds Go routes offline, from modules already in the module cache.
+run = ["pn install --frozen-lockfile", "go mod download"]
 alias = ["i"]
 
 [tasks.hooks]
