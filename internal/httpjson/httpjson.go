@@ -3,7 +3,6 @@ package httpjson
 
 import (
 	"encoding/json"
-	"fmt"
 	"log"
 	"net/http"
 	"time"
@@ -28,7 +27,7 @@ func Error(w http.ResponseWriter, status int, message string) {
 // Fail logs the error's type, never its message, which can contain request
 // data, then sends a 500 with a message for the user.
 func Fail(w http.ResponseWriter, scope string, err error, message string) {
-	log.Printf("%s: %s", scope, fmt.Sprintf("%T", err))
+	log.Printf("%s: %T", scope, err)
 	Error(w, http.StatusInternalServerError, message)
 }
 

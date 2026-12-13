@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -83,10 +84,8 @@ func requireURL(name, raw string, schemes ...string) error {
 	if err != nil || parsed.Host == "" {
 		return fmt.Errorf("%s must be a URL", name)
 	}
-	for _, scheme := range schemes {
-		if parsed.Scheme == scheme {
-			return nil
-		}
+	if slices.Contains(schemes, parsed.Scheme) {
+		return nil
 	}
 	return fmt.Errorf("%s must use %s", name, strings.Join(schemes, " or "))
 }

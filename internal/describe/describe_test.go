@@ -1,7 +1,6 @@
 package describe
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -81,7 +80,7 @@ func jsonOf(t *testing.T, v any) string {
 
 func TestCerebrasRequestMatchesAISDK(t *testing.T) {
 	transport := useTransport(t, fakeResponse{200, cerebrasOK})
-	got, err := firstUsable(context.Background(), testModels(t), jpeg, "image/jpeg")
+	got, err := firstUsable(t.Context(), testModels(t), jpeg, "image/jpeg")
 	if err != nil || got != "A red tram." {
 		t.Fatalf("got %q, %v", got, err)
 	}
@@ -102,7 +101,7 @@ func TestCerebrasRequestMatchesAISDK(t *testing.T) {
 func TestGoogleRequestMatchesAISDK(t *testing.T) {
 	transport := useTransport(t, fakeResponse{200, googleOK})
 	g := testModels(t)[1]
-	got, err := firstUsable(context.Background(), []model{g}, jpeg, "image/jpeg")
+	got, err := firstUsable(t.Context(), []model{g}, jpeg, "image/jpeg")
 	if err != nil || got != "A blue lake." {
 		t.Fatalf("got %q, %v", got, err)
 	}
@@ -129,7 +128,7 @@ func TestFallsBackToTheNextModel(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			transport := useTransport(t, first, fakeResponse{200, googleOK})
-			got, err := firstUsable(context.Background(), testModels(t), jpeg, "image/jpeg")
+			got, err := firstUsable(t.Context(), testModels(t), jpeg, "image/jpeg")
 			if err != nil || got != "A blue lake." {
 				t.Fatalf("got %q, %v", got, err)
 			}
@@ -142,7 +141,7 @@ func TestFallsBackToTheNextModel(t *testing.T) {
 
 func TestLastModelFailureIsReturned(t *testing.T) {
 	useTransport(t, fakeResponse{500, `{}`}, fakeResponse{429, `{"error":{"code":429,"message":"slow down"}}`})
-	_, err := firstUsable(context.Background(), testModels(t), jpeg, "image/jpeg")
+	_, err := firstUsable(t.Context(), testModels(t), jpeg, "image/jpeg")
 	if err == nil {
 		t.Fatal("want an error")
 	}
@@ -159,7 +158,7 @@ func TestRejectsUnusableDescriptions(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			useTransport(t, fakeResponse{200, `{"choices":[{"message":{"content":` + content + `},"finish_reason":"stop"}]}`})
-			if _, err := firstUsable(context.Background(), []model{cerebras{apiKey: "k"}}, jpeg, "image/jpeg"); err == nil {
+			if _, err := firstUsable(t.Context(), []model{cerebras{apiKey: "k"}}, jpeg, "image/jpeg"); err == nil {
 				t.Fatal("want an error")
 			}
 		})
