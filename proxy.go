@@ -8,13 +8,14 @@ import (
 	"nextjs.org/go/proxy"
 )
 
-// Go API routes refresh the session cookie themselves (auth.ReadUser), so the
-// proxy skips them and their requests avoid a proxy round trip: the tiles,
-// and a photo's details and comments, though not its TypeScript description
-// route.
+// Go API routes check the session themselves, refreshing the cookie for reads
+// (auth.ReadUser), so the proxy skips them and their requests avoid a proxy
+// round trip: tiles, a photo's details and comments, starting and cancelling
+// uploads, and the cleanup job. The TypeScript description and upload
+// completion routes still go through it.
 var Config = proxy.Config{
 	Matcher: []proxy.Matcher{
-		{Source: "/((?!_next/static|_next/image|favicon.ico|api/tiles/|api/photos/[^/]+(?:/comments)?$).*)"},
+		{Source: "/((?!_next/static|_next/image|favicon.ico|api/tiles/|api/photos/[^/]+(?:/comments)?$|api/uploads(?:/[^/]+)?$|api/cron/).*)"},
 	},
 }
 
