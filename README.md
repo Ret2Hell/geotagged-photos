@@ -35,15 +35,15 @@ mise run dev
 
 ### Checks and deployment
 
-Run `pn run lint`, `pn run typecheck`, and `pn run format:check`. Use `mise run build` for a production build, or `mise run start` to build and serve it locally.
+Run `pn run lint`, `pn run typecheck`, `pn run format:check`, and `scripts/go-check.sh` (Go vet and tests), or `hk check --all` for all of them plus gofmt. Use `mise run build` for a production build, or `mise run start` to build and serve it locally.
 
 For Vercel, import the repository and configure the variables from `.env.example` in the deployment environment. Apply migrations to that environment's Neon database before using the app. Add the exact deployment origin (for example, `https://your-app.vercel.app`) to Neon Auth's trusted origins and the Mapbox token's allowed URLs. Redeploy after changing environment variables. Set `CRON_SECRET` there too: `vercel.json` schedules a daily Vercel Cron job (`/api/cron/cleanup-uploads`) that removes abandoned uploads, because Neon Object Storage doesn't enforce lifecycle rules.
 
 ## Stack
 
 - **Application:** Next.js, React, TypeScript, Tailwind CSS, shadcn/ui.
-- **Backend:** Next.js Route Handlers and Server Actions; Zod validation.
-- **Data:** Neon PostgreSQL, Drizzle, managed Neon Auth, private Neon Object Storage.
+- **Backend:** Go route handlers and proxy through Next.js `experimental.goRoutes`; TypeScript Route Handlers and Server Actions for authentication and upload completion; Zod validation in TypeScript.
+- **Data:** Neon PostgreSQL (pgx in Go, Drizzle for the schema, migrations and TypeScript), managed Neon Auth, private Neon Object Storage.
 - **Map and images:** Mapbox GL JS, react-map-gl, exifr for GPS.
 - **AI:** Cerebras (`qwen-3.8-27b`) through its OpenAI-compatible API, with Gemini as the fallback through the Google Gen AI Go SDK.
 - **Deployment:** Vercel + Neon.
@@ -55,6 +55,17 @@ I chose Next.js and Neon to keep development and deployment simple within the fo
 ## Architecture
 
 One Next.js application, without a separate backend service. Authentication is required to view the map and photos, upload images, and add comments.
+
+Most of the backend is Go: Next.js compiles each `route.go` and the root `proxy.go` into the same deployment, with shared code in `internal/`. Two parts stay in TypeScript.
+
+| Part                                       | Language   | Why                                                                               |
+| ------------------------------------------ | ---------- | --------------------------------------------------------------------------------- |
+| Proxy (session check and sign-in redirect) | Go         | Runs before every page; Go API routes check the session themselves.               |
+| Map tiles, photo details, comments         | Go         | The hot paths; tiles are cached in memory by version.                             |
+| Upload start, cancel, and daily clean-up   | Go         | Database and storage calls only.                                                  |
+| AI descriptions                            | Go         | Cerebras over HTTPS, Gemini through the Google Gen AI Go SDK.                     |
+| Upload completion                          | TypeScript | sharp (libvips) makes display copies faster and smaller than the pure-Go options. |
+| Authentication (`/api/auth`, sign-in)      | TypeScript | Neon Auth's SDK handles accounts and sessions.                                    |
 
 ```mermaid
 flowchart TB

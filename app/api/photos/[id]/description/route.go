@@ -21,7 +21,7 @@ import (
 
 const MaxDuration = 30
 
-// Matches MAX_DISPLAY_BYTES in lib/photos/validation.ts.
+// The largest image sent to the AI models; display copies stay well under it.
 const maxDisplayBytes = 3 * 1024 * 1024
 
 const storageReadTimeout = 5 * time.Second

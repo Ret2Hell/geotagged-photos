@@ -140,7 +140,7 @@ func POST(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusCreated, created)
 }
 
-// readCommentBody applies commentInputSchema: a JSON object whose body is a
+// readCommentBody accepts a JSON object whose body is a
 // string of 1 to 2,000 characters after trimming.
 func readCommentBody(w http.ResponseWriter, r *http.Request) (string, bool) {
 	// A map, because struct decoding would also accept "Body" or "BODY".

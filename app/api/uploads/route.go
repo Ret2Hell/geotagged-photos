@@ -77,7 +77,7 @@ func POST(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusCreated, map[string]string{"id": id, "uploadUrl": signed.URL})
 }
 
-// readUploadRequest applies uploadRequestSchema: coordinates in range, a
+// readUploadRequest accepts a JSON object with coordinates in range, a
 // positive whole byte size up to 50 MB, and the JPEG content type.
 func readUploadRequest(w http.ResponseWriter, r *http.Request) (uploadRequest, bool) {
 	var input map[string]json.RawMessage

@@ -28,6 +28,17 @@ local quality = new Mapping<String, Step | Group> {
         // Restrict writes to selected files, then check the whole project.
         fix = "pn exec oxlint --type-aware --type-check --fix --no-error-on-unmatched-pattern {{files}} && pn exec oxlint --type-aware --type-check"
     }
+    ["gofmt"] {
+        glob = List("**/*.go")
+        check = "out=$(gofmt -l {{files}}) && test -z \"$out\" || { echo \"$out\"; exit 1; }"
+        fix = "gofmt -w {{files}}"
+    }
+    ["go"] {
+        glob = List("**/*.go", "go.mod", "go.sum")
+        // Check the whole module: a change can break unchanged packages.
+        check = "scripts/go-check.sh"
+        depends = List("gofmt")
+    }
     ["jactionlint"] {
         glob = List(".github/workflows/*.{yml,yaml}", ".github/dependabot.{yml,yaml}")
         batch = true
