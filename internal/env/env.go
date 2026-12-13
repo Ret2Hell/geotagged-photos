@@ -52,20 +52,20 @@ type StorageConfig struct {
 
 var LoadStorage = sync.OnceValues(func() (StorageConfig, error) {
 	config := StorageConfig{
-		Endpoint:        value("AWS_ENDPOINT_URL_S3"),
-		Region:          value("AWS_REGION"),
-		AccessKeyID:     value("AWS_ACCESS_KEY_ID"),
-		SecretAccessKey: value("AWS_SECRET_ACCESS_KEY"),
+		Endpoint:        value("NEON_STORAGE_ENDPOINT"),
+		Region:          value("NEON_STORAGE_REGION"),
+		AccessKeyID:     value("NEON_STORAGE_ACCESS_KEY_ID"),
+		SecretAccessKey: value("NEON_STORAGE_SECRET_ACCESS_KEY"),
 		Bucket:          value("NEON_STORAGE_BUCKET"),
 	}
-	if err := requireURL("AWS_ENDPOINT_URL_S3", config.Endpoint, "https"); err != nil {
+	if err := requireURL("NEON_STORAGE_ENDPOINT", config.Endpoint, "https"); err != nil {
 		return StorageConfig{}, err
 	}
 	for name, setting := range map[string]string{
-		"AWS_REGION":            config.Region,
-		"AWS_ACCESS_KEY_ID":     config.AccessKeyID,
-		"AWS_SECRET_ACCESS_KEY": config.SecretAccessKey,
-		"NEON_STORAGE_BUCKET":   config.Bucket,
+		"NEON_STORAGE_REGION":            config.Region,
+		"NEON_STORAGE_ACCESS_KEY_ID":     config.AccessKeyID,
+		"NEON_STORAGE_SECRET_ACCESS_KEY": config.SecretAccessKey,
+		"NEON_STORAGE_BUCKET":            config.Bucket,
 	} {
 		if setting == "" {
 			return StorageConfig{}, configError("%s is required", name)

@@ -9,8 +9,8 @@ import (
 )
 
 func TestDescribe(t *testing.T) {
-	config := fmt.Errorf("%w: AWS_REGION is required", env.ErrConfig)
-	if got := Describe(config); got != "invalid configuration: AWS_REGION is required" {
+	config := fmt.Errorf("%w: NEON_STORAGE_REGION is required", env.ErrConfig)
+	if got := Describe(config); got != "invalid configuration: NEON_STORAGE_REGION is required" {
 		t.Errorf("config error = %q", got)
 	}
 	if got := Describe(errors.New("body: secret@example.com")); got != "*errors.errorString" {
