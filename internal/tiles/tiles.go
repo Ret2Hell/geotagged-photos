@@ -1,4 +1,6 @@
-package route
+// Package tiles builds the map's vector tiles in PostGIS: individual photos
+// at the point zoom, clusters below it.
+package tiles
 
 import (
 	"context"
@@ -8,9 +10,12 @@ import (
 	"github.com/Ret2Hell/geotagged-photos/internal/db"
 )
 
+// PointZoom is the first zoom that shows individual photos and the deepest
+// zoom served.
+const PointZoom = 15
+
 // Keep in step with lib/photos/tile-config.ts.
 const (
-	pointZoom   = 15
 	tileSize    = 512
 	cellPixels  = 64
 	cells       = tileSize / cellPixels
@@ -19,7 +24,7 @@ const (
 	worldSize   = 40_075_016.685_578_49
 )
 
-type tileCoordinates struct{ z, x, y int }
+type Coordinates struct{ Z, X, Y int }
 
 // Individual photos at the point zoom; below it, photos are grouped into a
 // grid of cells per tile and neighbouring cells are merged into clusters.
@@ -91,25 +96,30 @@ var (
 	mapClustersQuery   = strings.Replace(clustersQuery, "MERGE_POSITION", "position", 1)
 )
 
-func photoTile(ctx context.Context, t tileCoordinates) ([]byte, error) {
+// Query returns the SQL and arguments that build the tile.
+func Query(t Coordinates) (string, []any) {
+	if t.Z >= PointZoom {
+		return pointsQuery, []any{t.Z, t.X, t.Y}
+	}
+	size := worldSize / math.Exp2(float64(t.Z))
+	minX := -worldSize/2 + float64(t.X)*size
+	minY := worldSize/2 - float64(t.Y+1)*size
+	query, mergeDistance := mapClustersQuery, mergePixels*(size/tileSize)
+	if t.Z <= globeZoom {
+		query = globeClustersQuery
+		mergeDistance = mergePixels * 360 / (tileSize * math.Exp2(float64(t.Z)))
+	}
+	return query, []any{t.Z, t.X, t.Y, size / cells, minX, minY, mergeDistance, size}
+}
+
+// Get builds a tile; an area without photos gives an empty tile.
+func Get(ctx context.Context, t Coordinates) ([]byte, error) {
 	pool, err := db.Pool()
 	if err != nil {
 		return nil, err
 	}
+	query, args := Query(t)
 	var tile []byte
-	if t.z >= pointZoom {
-		err = pool.QueryRow(ctx, pointsQuery, t.z, t.x, t.y).Scan(&tile)
-		return tile, err
-	}
-
-	size := worldSize / math.Exp2(float64(t.z))
-	minX := -worldSize/2 + float64(t.x)*size
-	minY := worldSize/2 - float64(t.y+1)*size
-	query, mergeDistance := mapClustersQuery, mergePixels*(size/tileSize)
-	if t.z <= globeZoom {
-		query = globeClustersQuery
-		mergeDistance = mergePixels * 360 / (tileSize * math.Exp2(float64(t.z)))
-	}
-	err = pool.QueryRow(ctx, query, t.z, t.x, t.y, size/cells, minX, minY, mergeDistance, size).Scan(&tile)
+	err = pool.QueryRow(ctx, query, args...).Scan(&tile)
 	return tile, err
 }

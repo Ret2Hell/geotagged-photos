@@ -13,7 +13,7 @@
     "format:check": "oxfmt --check .",
     "db:check": "node scripts/check-db.mts",
     "db:seed": "node --conditions=react-server scripts/seed-photos.mts",
-    "bench:tiles": "node --conditions=react-server scripts/bench-tiles.mts",
+    "bench:tiles": "node scripts/with-env.mts go run ./cmd/bench-tiles",
     "bench:map": "node scripts/bench-map.mts",
     "bench:api": "node scripts/bench-api.mts",
     "db:generate": "drizzle-kit generate",

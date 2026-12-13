@@ -6,6 +6,7 @@ import (
 
 	"github.com/Ret2Hell/geotagged-photos/internal/auth"
 	"github.com/Ret2Hell/geotagged-photos/internal/httpjson"
+	"github.com/Ret2Hell/geotagged-photos/internal/tiles"
 )
 
 func GET(w http.ResponseWriter, r *http.Request) {
@@ -17,7 +18,7 @@ func GET(w http.ResponseWriter, r *http.Request) {
 		httpjson.Error(w, http.StatusNotFound, "Tile not found.")
 		return
 	}
-	body, err := tiles.get(r.Context(), r.URL.Query().Get("v"), tile)
+	body, err := cache.get(r.Context(), r.URL.Query().Get("v"), tile)
 	if err != nil {
 		httpjson.Fail(w, "[tiles] Tile failed", err, "The map tile could not be loaded.")
 		return
@@ -27,15 +28,15 @@ func GET(w http.ResponseWriter, r *http.Request) {
 	w.Write(body)
 }
 
-func parseTile(r *http.Request) (tileCoordinates, bool) {
+func parseTile(r *http.Request) (tiles.Coordinates, bool) {
 	z, zErr := strconv.Atoi(r.PathValue("z"))
 	x, xErr := strconv.Atoi(r.PathValue("x"))
 	y, yErr := strconv.Atoi(r.PathValue("y"))
-	if zErr != nil || xErr != nil || yErr != nil || z < 0 || z > pointZoom || x < 0 || y < 0 {
-		return tileCoordinates{}, false
+	if zErr != nil || xErr != nil || yErr != nil || z < 0 || z > tiles.PointZoom || x < 0 || y < 0 {
+		return tiles.Coordinates{}, false
 	}
 	if n := 1 << z; x >= n || y >= n {
-		return tileCoordinates{}, false
+		return tiles.Coordinates{}, false
 	}
-	return tileCoordinates{z: z, x: x, y: y}, true
+	return tiles.Coordinates{Z: z, X: x, Y: y}, true
 }

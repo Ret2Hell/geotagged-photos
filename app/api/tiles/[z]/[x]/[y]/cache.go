@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/Ret2Hell/geotagged-photos/internal/tiles"
 	"golang.org/x/sync/singleflight"
 )
 
@@ -30,20 +31,20 @@ type cacheEntry struct {
 	tile []byte
 }
 
-var tiles = &tileCache{order: list.New(), entries: map[string]*list.Element{}}
+var cache = &tileCache{order: list.New(), entries: map[string]*list.Element{}}
 
 // get returns the tile from the cache, or loads it once however many requests
 // for it arrive together. Requests without a usable version are not cached.
-func (c *tileCache) get(ctx context.Context, version string, t tileCoordinates) ([]byte, error) {
+func (c *tileCache) get(ctx context.Context, version string, t tiles.Coordinates) ([]byte, error) {
 	if version == "" || len(version) > maxVersionSize {
-		return photoTile(ctx, t)
+		return tiles.Get(ctx, t)
 	}
-	key := fmt.Sprintf("%s|%d/%d/%d", version, t.z, t.x, t.y)
+	key := fmt.Sprintf("%s|%d/%d/%d", version, t.Z, t.X, t.Y)
 	if tile, ok := c.lookup(key); ok {
 		return tile, nil
 	}
 	result, err, _ := c.loading.Do(key, func() (any, error) {
-		tile, err := photoTile(context.WithoutCancel(ctx), t)
+		tile, err := tiles.Get(context.WithoutCancel(ctx), t)
 		if err == nil {
 			c.store(key, tile)
 		}
