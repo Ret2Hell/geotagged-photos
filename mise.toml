@@ -10,11 +10,11 @@ lockfile = true
 [tasks.install]
 description = "Install locked pnpm dependencies"
 sources = [
-  "package.json",
-  "pnpm-lock.yaml",
-  "pnpm-workspace.yaml",
-  "mise.toml",
-  "mise.lock",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    "mise.toml",
+    "mise.lock",
 ]
 outputs = ["node_modules/.modules.yaml"]
 run = "pn install --frozen-lockfile"
