@@ -10,7 +10,7 @@ export function Logo({ className }: { className?: string }) {
                 className,
             )}
         >
-            Hylight<span className="text-primary">.</span>
+            GeoTagged Photos<span className="text-primary">.</span>
         </Link>
     );
 }

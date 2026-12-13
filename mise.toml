@@ -5,6 +5,7 @@ hk = "2.16.0"
 gitleaks = "latest"
 jactionlint = "2.7.1"
 shellcheck = "latest"
+oha = "latest"
 
 [settings]
 lockfile = true
