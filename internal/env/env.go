@@ -1,6 +1,7 @@
 package env
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -8,6 +9,14 @@ import (
 	"strings"
 	"sync"
 )
+
+// ErrConfig marks a missing or invalid variable. Its messages name the
+// variable and never include its value, so they are safe to log.
+var ErrConfig = errors.New("invalid configuration")
+
+func configError(format string, args ...any) error {
+	return fmt.Errorf("%w: "+format, append([]any{ErrConfig}, args...)...)
+}
 
 type Config struct {
 	DatabaseURL          string
@@ -28,7 +37,7 @@ var Load = sync.OnceValues(func() (Config, error) {
 		return Config{}, err
 	}
 	if len(config.NeonAuthCookieSecret) < 32 {
-		return Config{}, fmt.Errorf("NEON_AUTH_COOKIE_SECRET must be at least 32 characters")
+		return Config{}, configError("NEON_AUTH_COOKIE_SECRET must be at least 32 characters")
 	}
 	return config, nil
 })
@@ -59,11 +68,11 @@ var LoadStorage = sync.OnceValues(func() (StorageConfig, error) {
 		"NEON_STORAGE_BUCKET":   config.Bucket,
 	} {
 		if setting == "" {
-			return StorageConfig{}, fmt.Errorf("%s is required", name)
+			return StorageConfig{}, configError("%s is required", name)
 		}
 	}
 	if len(config.Bucket) > 255 {
-		return StorageConfig{}, fmt.Errorf("NEON_STORAGE_BUCKET must be at most 255 characters")
+		return StorageConfig{}, configError("NEON_STORAGE_BUCKET must be at most 255 characters")
 	}
 	return config, nil
 })
@@ -75,10 +84,10 @@ func value(name string) string {
 func requireURL(name, raw string, schemes ...string) error {
 	parsed, err := url.Parse(raw)
 	if err != nil || parsed.Host == "" {
-		return fmt.Errorf("%s must be a URL", name)
+		return configError("%s must be a URL", name)
 	}
 	if slices.Contains(schemes, parsed.Scheme) {
 		return nil
 	}
-	return fmt.Errorf("%s must use %s", name, strings.Join(schemes, " or "))
+	return configError("%s must use %s", name, strings.Join(schemes, " or "))
 }

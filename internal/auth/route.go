@@ -15,7 +15,7 @@ func ReadUser(w http.ResponseWriter, r *http.Request, signInMessage string) (Use
 	session, ok, err := Current(r.Context(), r)
 	if err != nil {
 		if !errors.Is(err, ErrUnavailable) {
-			log.Printf("[auth] Session check failed: %T", err)
+			log.Printf("[auth] Session check failed: %s", httpjson.Describe(err))
 		}
 		httpjson.Error(w, http.StatusServiceUnavailable, verifySessionFailure)
 		return User{}, false
@@ -38,7 +38,7 @@ func WriteUser(w http.ResponseWriter, r *http.Request, signInMessage string) (Us
 	user, ok, err := Fresh(r.Context(), r)
 	if err != nil {
 		if !errors.Is(err, ErrUnavailable) {
-			log.Printf("[auth] Session check failed: %T", err)
+			log.Printf("[auth] Session check failed: %s", httpjson.Describe(err))
 		}
 		httpjson.Error(w, http.StatusServiceUnavailable, verifySessionFailure)
 		return User{}, false

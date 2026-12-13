@@ -45,7 +45,7 @@ func POST(w http.ResponseWriter, r *http.Request) {
 	ctx := context.WithoutCancel(r.Context())
 	status, body, err := generate(ctx, user.ID, id)
 	if err != nil {
-		log.Printf("[ai] Description failed: error=%T status=%d", err, describe.Status(err))
+		log.Printf("[ai] Description failed: error=%s status=%d", httpjson.Describe(err), describe.Status(err))
 		httpjson.Error(w, http.StatusServiceUnavailable, describeFailure)
 		return
 	}
