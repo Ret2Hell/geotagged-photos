@@ -15,7 +15,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Matches SIGNED_IMAGE_URL_TTL_SECONDS in lib/photos/contracts.ts.
 const signedImageURLTTL = 300 * time.Second
 
 const loadFailure = "The photograph could not be loaded. Please try again."

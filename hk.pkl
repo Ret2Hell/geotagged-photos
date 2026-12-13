@@ -35,7 +35,6 @@ local quality = new Mapping<String, Step | Group> {
     }
     ["go"] {
         glob = List("**/*.go", "go.mod", "go.sum")
-        // Check the whole module: a change can break unchanged packages.
         check = "scripts/go-check.sh"
         depends = List("gofmt")
     }

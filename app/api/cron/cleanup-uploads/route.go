@@ -11,12 +11,8 @@ import (
 	"github.com/Ret2Hell/geotagged-photos/internal/uploads"
 )
 
-// Matches CRON_SECRET's minimum length in lib/env.ts; a shorter secret
-// disables the job.
 const minCronSecretLength = 16
 
-// GET is called daily by Vercel Cron (see vercel.json). Neon doesn't enforce
-// storage lifecycle rules, so abandoned uploads are removed here instead.
 func GET(w http.ResponseWriter, r *http.Request) {
 	if !authorized(r.Header.Get("Authorization")) {
 		httpjson.Error(w, http.StatusUnauthorized, "Unauthorized.")

@@ -1,5 +1,3 @@
-// Package ids validates ids the way zod's z.uuid() does, and makes new ones
-// like Node's crypto.randomUUID().
 package ids
 
 import (
@@ -8,15 +6,12 @@ import (
 	"regexp"
 )
 
-// RFC 9562 UUIDs of versions 1 to 8, plus the nil and max UUIDs.
 var uuid = regexp.MustCompile(`^(?i:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$`)
 
 func Valid(id string) bool {
 	return uuid.MatchString(id)
 }
 
-// New returns a random version 4 UUID. The standard library's uuid package
-// needs Go 1.27; go.mod allows Go 1.25.
 func New() string {
 	var b [16]byte
 	rand.Read(b[:])

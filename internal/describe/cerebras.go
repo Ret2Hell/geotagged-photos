@@ -9,8 +9,6 @@ import (
 	"net/http"
 )
 
-// Cerebras has no Go SDK. Its API is OpenAI's chat completions, so a single
-// request does the job.
 const (
 	cerebrasURL   = "https://api.cerebras.ai/v1/chat/completions"
 	cerebrasModel = "qwen-3.8-27b"

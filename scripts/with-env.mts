@@ -1,5 +1,3 @@
-// Runs a command with .env.local loaded the way Next.js loads it, so Go tools
-// see the same variables as the app: node scripts/with-env.mts go run ./cmd/x
 import "../lib/load-env.ts";
 
 import { spawnSync } from "node:child_process";

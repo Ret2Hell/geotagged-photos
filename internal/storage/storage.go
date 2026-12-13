@@ -1,5 +1,3 @@
-// Package storage is the process-wide client for the private Neon object
-// storage bucket, configured like lib/storage/client.ts.
 package storage
 
 import (
@@ -17,8 +15,6 @@ type Client struct {
 	Bucket  string
 }
 
-// Get builds the client on first use. Presigning is local, so signed URLs
-// cost no network round trip.
 var Get = sync.OnceValues(func() (*Client, error) {
 	config, err := env.LoadStorage()
 	if err != nil {

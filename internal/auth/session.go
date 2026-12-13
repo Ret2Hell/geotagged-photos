@@ -1,7 +1,3 @@
-// Package auth reads Neon Auth sessions the way the Neon Auth SDK does, so Go
-// and the SDK (still used by pages and server actions) share one session
-// cookie cache: a signed session_data cookie is trusted locally, and when it
-// is missing or expired a new one is minted from the session token.
 package auth
 
 import (
@@ -23,7 +19,6 @@ const (
 	SessionTokenCookie = "__Secure-neon-auth.session_token"
 	SessionDataCookie  = "__Secure-neon-auth.local.session_data"
 
-	// Matches sessionDataTtl in lib/auth/server.ts.
 	sessionDataTTL      = 60 * time.Second
 	upstreamTimeout     = 5 * time.Second
 	maxSessionBodyBytes = 1 << 20
@@ -37,9 +32,7 @@ type User struct {
 }
 
 type Session struct {
-	User User
-	// Minted is a fresh session_data cookie to send back, or nil when the
-	// request's cookie was still valid.
+	User   User
 	Minted *http.Cookie
 }
 
@@ -65,8 +58,6 @@ var (
 	minting  singleflight.Group
 )
 
-// Current returns the request's session. ok is false when the request has no
-// valid session; err is ErrUnavailable when Neon Auth could not be reached.
 func Current(ctx context.Context, r *http.Request) (session Session, ok bool, err error) {
 	config, err := env.Load()
 	if err != nil {
@@ -79,8 +70,6 @@ func Current(ctx context.Context, r *http.Request) (session Session, ok bool, er
 	if user, ok := userFromCookie(r, config.NeonAuthCookieSecret); ok {
 		return Session{User: user}, true, nil
 	}
-	// A page load can fire many requests with the same expired cookie; they
-	// share one upstream call.
 	result, err, _ := minting.Do(token.Value, func() (any, error) {
 		return mint(ctx, config, token.Value)
 	})
@@ -91,8 +80,6 @@ func Current(ctx context.Context, r *http.Request) (session Session, ok bool, er
 	return session, ok && session.User.ID != "", nil
 }
 
-// userFromCookie verifies the session_data cookie, an HS256 JWT signed with
-// the cookie secret.
 func userFromCookie(r *http.Request, secret string) (User, bool) {
 	cookie, err := r.Cookie(SessionDataCookie)
 	if err != nil || cookie.Value == "" {
@@ -111,8 +98,6 @@ func userFromCookie(r *http.Request, secret string) (User, bool) {
 	return claims.user()
 }
 
-// mint fetches the session for a token and signs it into a session_data
-// cookie, like the SDK's mintSessionDataCookie.
 func mint(ctx context.Context, config env.Config, token string) (Session, error) {
 	body, err := fetchSession(ctx, config, token)
 	if err != nil {
@@ -157,8 +142,6 @@ func mint(ctx context.Context, config env.Config, token string) (Session, error)
 	}, nil
 }
 
-// Fresh asks Neon Auth for the session, bypassing the cookie cache, as the
-// SDK's getSession({ query: { disableCookieCache: "true" } }) does for writes.
 func Fresh(ctx context.Context, r *http.Request) (User, bool, error) {
 	config, err := env.Load()
 	if err != nil {
@@ -239,8 +222,6 @@ func neonAuthCookies(r *http.Request) string {
 	return strings.Join(cookies, "; ")
 }
 
-// requestOrigin is the Origin header, else the origin of the Referer, as in the
-// SDK's Next.js context.
 func requestOrigin(r *http.Request) string {
 	if origin := r.Header.Get("Origin"); origin != "" {
 		return origin
@@ -252,7 +233,6 @@ func requestOrigin(r *http.Request) string {
 	return ""
 }
 
-// ExpiredSessionData deletes a session_data cookie left without a token.
 func ExpiredSessionData() *http.Cookie {
 	return &http.Cookie{
 		Name:     SessionDataCookie,

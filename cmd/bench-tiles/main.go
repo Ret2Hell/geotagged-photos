@@ -1,6 +1,3 @@
-// Command bench-tiles times the map's tile queries in the database: a 3 × 3
-// block of tiles around the busiest area at every zoom, then the plan of the
-// slowest tile. Run it with `pn bench:tiles`, which loads .env.local.
 package main
 
 import (
@@ -37,7 +34,6 @@ func run(ctx context.Context) error {
 		return err
 	}
 
-	// The query the home page runs, from lib/photos/overview.ts.
 	started := time.Now()
 	var count int
 	err = pool.QueryRow(ctx, `
@@ -61,7 +57,6 @@ func run(ctx context.Context) error {
 	}
 	fmt.Printf("Busiest area: %.4f, %.4f\n\n", *latitude, *longitude)
 
-	// Opens a connection and warms the database's caches.
 	if _, err := tiles.Get(ctx, tiles.Coordinates{}); err != nil {
 		return err
 	}
@@ -110,7 +105,6 @@ func run(ctx context.Context) error {
 	return rows.Err()
 }
 
-// timeAll builds the tiles in parallel, timing each one end to end.
 func timeAll(ctx context.Context, coordinates []tiles.Coordinates) ([]timedTile, error) {
 	runs := make([]timedTile, len(coordinates))
 	errs := make([]error, len(coordinates))
@@ -132,8 +126,6 @@ func timeAll(ctx context.Context, coordinates []tiles.Coordinates) ([]timedTile,
 	return runs, nil
 }
 
-// viewport returns the tile containing the point and its neighbours, about
-// one screen, wrapping around the antimeridian.
 func viewport(longitude, latitude float64, z int) []tiles.Coordinates {
 	n := 1 << z
 	radians := latitude * math.Pi / 180

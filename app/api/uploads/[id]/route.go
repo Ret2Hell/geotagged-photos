@@ -9,8 +9,6 @@ import (
 	"github.com/Ret2Hell/geotagged-photos/internal/uploads"
 )
 
-// DELETE cancels the user's unfinished upload. It answers 204 whether or not
-// there was one, so it reveals nothing about other users' uploads.
 func DELETE(w http.ResponseWriter, r *http.Request) {
 	user, ok := auth.WriteUser(w, r, "Sign in to upload a photograph.")
 	if !ok {

@@ -17,7 +17,6 @@ import (
 )
 
 const (
-	// Matches MAX_UPLOAD_BYTES in lib/photos/validation.ts.
 	maxUploadBytes = 50 * 1024 * 1024
 	uploadURLTTL   = 15 * time.Minute
 	maxBodyBytes   = 64 << 10
@@ -77,8 +76,6 @@ func POST(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusCreated, map[string]string{"id": id, "uploadUrl": signed.URL})
 }
 
-// readUploadRequest accepts a JSON object with coordinates in range, a
-// positive whole byte size up to 50 MB, and the JPEG content type.
 func readUploadRequest(w http.ResponseWriter, r *http.Request) (uploadRequest, bool) {
 	var input map[string]json.RawMessage
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodyBytes))
@@ -101,8 +98,6 @@ func readUploadRequest(w http.ResponseWriter, r *http.Request) (uploadRequest, b
 	return uploadRequest{Latitude: latitude, Longitude: longitude, ByteSize: int64(byteSize)}, true
 }
 
-// field decodes a required key. Unlike zod, encoding/json would read a
-// missing key as an error but null as the zero value, so null is refused here.
 func field(input map[string]json.RawMessage, key string, value any) bool {
 	raw, ok := input[key]
 	return ok && string(raw) != "null" && json.Unmarshal(raw, value) == nil

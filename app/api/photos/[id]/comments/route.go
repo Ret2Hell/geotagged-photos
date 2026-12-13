@@ -16,8 +16,7 @@ import (
 )
 
 const (
-	pageSize = 20
-	// Far above a 2,000-character comment in JSON, even fully \u-escaped.
+	pageSize     = 20
 	maxBodyBytes = 64 << 10
 )
 
@@ -33,8 +32,6 @@ type commentPage struct {
 	NextCursor  *string   `json:"nextCursor"`
 }
 
-// Ids are the cursors: they keep the row's exact position, where a timestamp
-// sent back by the browser would lose Postgres's microseconds.
 const pageQuery = `
 	SELECT c.id, c.body, c.created_at, author.name
 	FROM comments AS c
@@ -116,8 +113,6 @@ func POST(w http.ResponseWriter, r *http.Request) {
 		httpjson.Fail(w, "[comments] Creation failed", err, "The comment could not be saved. Please try again.")
 		return
 	}
-	// Checks the photo exists and inserts in one round trip: no row means
-	// there is no such photo.
 	var created comment
 	var createdAt time.Time
 	err = pool.QueryRow(r.Context(), `
@@ -140,8 +135,6 @@ func POST(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusCreated, created)
 }
 
-// readCommentBody accepts a JSON object whose body is a
-// string of 1 to 2,000 characters after trimming.
 func readCommentBody(w http.ResponseWriter, r *http.Request) (string, bool) {
 	// A map, because struct decoding would also accept "Body" or "BODY".
 	var input map[string]json.RawMessage

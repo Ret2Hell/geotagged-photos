@@ -27,8 +27,8 @@ func TestValid(t *testing.T) {
 		"931A65F3-2BF0-43E2-9FB9-C402963102D7": true,
 		"00000000-0000-0000-0000-000000000000": true,
 		"ffffffff-ffff-ffff-ffff-ffffffffffff": true,
-		"931a65f3-2bf0-03e2-9fb9-c402963102d7": false, // version 0
-		"931a65f3-2bf0-43e2-7fb9-c402963102d7": false, // wrong variant
+		"931a65f3-2bf0-03e2-9fb9-c402963102d7": false,
+		"931a65f3-2bf0-43e2-7fb9-c402963102d7": false,
 		"931a65f32bf043e29fb9c402963102d7":     false,
 		"":                                     false,
 		"not-a-uuid":                           false,

@@ -1,5 +1,3 @@
-// Package describe writes a short description of a photograph with the first
-// configured AI model that answers: Cerebras, then Google.
 package describe
 
 import (
@@ -18,13 +16,10 @@ import (
 
 const (
 	maxDescriptionLength = 2000
-	// Every model shares one deadline. Models before the last get only what
-	// the last one does not need, so a slow first model still leaves the last
-	// one enough time.
-	timeout          = 20 * time.Second
-	lastModelReserve = 12 * time.Second
-	fallbackTimeout  = timeout - lastModelReserve
-	maxOutputTokens  = 512
+	timeout              = 20 * time.Second
+	lastModelReserve     = 12 * time.Second
+	fallbackTimeout      = timeout - lastModelReserve
+	maxOutputTokens      = 512
 )
 
 const (
@@ -45,12 +40,10 @@ type generation struct {
 	outputTokens int
 }
 
-// statusError is a provider's HTTP error status.
 type statusError struct{ status int }
 
 func (e *statusError) Error() string { return fmt.Sprintf("status %d", e.status) }
 
-// No client timeout: each call is bounded by its context.
 var httpClient = &http.Client{}
 
 var models = sync.OnceValue(func() []model {
@@ -69,12 +62,10 @@ var models = sync.OnceValue(func() []model {
 	return configured
 })
 
-// Enabled reports whether any AI model is configured.
 func Enabled() bool {
 	return len(models()) > 0
 }
 
-// Photo describes a photograph, trying each model in turn.
 func Photo(ctx context.Context, image []byte, mediaType string) (string, error) {
 	return firstUsable(ctx, models(), image, mediaType)
 }
@@ -123,7 +114,6 @@ func attempt(ctx context.Context, m model, image []byte, mediaType string, last 
 	return description, nil
 }
 
-// Status returns the HTTP status of a provider error, or 0.
 func Status(err error) int {
 	var status *statusError
 	if errors.As(err, &status) {

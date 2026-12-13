@@ -7,10 +7,6 @@ import { parseArgs, promisify } from "node:util";
 import { neon } from "@neondatabase/serverless";
 import { z } from "zod";
 
-// Load-tests the read hot paths of a running app (`pn build && pn start`) with
-// oha, signed in as BENCH_EMAIL. Neon Auth's signed session cookie lasts 60 s,
-// so it is refreshed before every run to keep session checks local.
-
 const run = promisify(execFile);
 
 const { values } = parseArgs({
@@ -56,7 +52,6 @@ if (!photoId) {
     process.exit(1);
 }
 
-// The map requests tiles with the overview's cache key, as in getPhotoOverview.
 const [overview] = await sql`
     SELECT count(*)::int AS count, max(created_at)::text AS latest FROM photos
 `;
@@ -65,7 +60,6 @@ const tileVersion = encodeURIComponent(
 );
 const tile = (zoom: number) =>
     `/api/tiles/${tileAt(HOTSPOT, zoom)}?v=${tileVersion}`;
-// A random version per request, so no request is served from a tile cache.
 const uncachedTile = (zoom: number) =>
     `/api/tiles/${tileAt(HOTSPOT, zoom)}\\?v=[a-z0-9]{16}`;
 

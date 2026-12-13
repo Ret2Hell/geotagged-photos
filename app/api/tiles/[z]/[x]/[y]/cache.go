@@ -10,9 +10,6 @@ import (
 	"golang.org/x/sync/singleflight"
 )
 
-// The map requests tiles with ?v=<tileCacheKey>, which changes whenever a
-// photo is added, so a tile never changes for a given key. Tiles are the same
-// for every signed-in user; the route checks the session before the cache.
 const (
 	maxCacheBytes  = 64 << 20
 	maxVersionSize = 64
@@ -21,7 +18,7 @@ const (
 type tileCache struct {
 	mu      sync.Mutex
 	bytes   int
-	order   *list.List // front is most recently used
+	order   *list.List
 	entries map[string]*list.Element
 	loading singleflight.Group
 }
@@ -33,8 +30,6 @@ type cacheEntry struct {
 
 var cache = &tileCache{order: list.New(), entries: map[string]*list.Element{}}
 
-// get returns the tile from the cache, or loads it once however many requests
-// for it arrive together. Requests without a usable version are not cached.
 func (c *tileCache) get(ctx context.Context, version string, t tiles.Coordinates) ([]byte, error) {
 	if version == "" || len(version) > maxVersionSize {
 		return tiles.Get(ctx, t)

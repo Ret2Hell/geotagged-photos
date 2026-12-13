@@ -1,5 +1,3 @@
-// Package tiles builds the map's vector tiles in PostGIS: individual photos
-// at the point zoom, clusters below it.
 package tiles
 
 import (
@@ -10,11 +8,8 @@ import (
 	"github.com/Ret2Hell/geotagged-photos/internal/db"
 )
 
-// PointZoom is the first zoom that shows individual photos and the deepest
-// zoom served.
 const PointZoom = 15
 
-// Keep in step with lib/photos/tile-config.ts.
 const (
 	tileSize    = 512
 	cellPixels  = 64
@@ -26,9 +21,6 @@ const (
 
 type Coordinates struct{ Z, X, Y int }
 
-// Individual photos at the point zoom; below it, photos are grouped into a
-// grid of cells per tile and neighbouring cells are merged into clusters.
-// Near the globe view, merge distances are measured on the ground in degrees.
 const pointsQuery = `
 WITH groups AS (
     SELECT 1 AS total, id AS first_id, location AS position
@@ -96,7 +88,6 @@ var (
 	mapClustersQuery   = strings.Replace(clustersQuery, "MERGE_POSITION", "position", 1)
 )
 
-// Query returns the SQL and arguments that build the tile.
 func Query(t Coordinates) (string, []any) {
 	if t.Z >= PointZoom {
 		return pointsQuery, []any{t.Z, t.X, t.Y}
@@ -112,7 +103,6 @@ func Query(t Coordinates) (string, []any) {
 	return query, []any{t.Z, t.X, t.Y, size / cells, minX, minY, mergeDistance, size}
 }
 
-// Get builds a tile; an area without photos gives an empty tile.
 func Get(ctx context.Context, t Coordinates) ([]byte, error) {
 	pool, err := db.Pool()
 	if err != nil {

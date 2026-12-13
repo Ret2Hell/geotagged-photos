@@ -8,11 +8,6 @@ import (
 	"nextjs.org/go/proxy"
 )
 
-// Go API routes check the session themselves, refreshing the cookie for reads
-// (auth.ReadUser), so the proxy skips them and their requests avoid a proxy
-// round trip: tiles, a photo's details and comments, starting and cancelling
-// uploads, and the cleanup job. The TypeScript description and upload
-// completion routes still go through it.
 var Config = proxy.Config{
 	Matcher: []proxy.Matcher{
 		{Source: "/((?!_next/static|_next/image|favicon.ico|api/tiles/|api/photos/[^/]+(?:/comments)?$|api/uploads(?:/[^/]+)?$|api/cron/).*)"},
@@ -21,8 +16,6 @@ var Config = proxy.Config{
 
 const loginPath = "/auth/sign-in"
 
-// Routes that never redirect to sign-in: the Neon Auth SDK's defaults (those
-// this app can reach) plus the API, which answers 401 itself.
 var publicRoutes = []string{
 	"/api",
 	"/auth/callback",
@@ -33,9 +26,6 @@ var publicRoutes = []string{
 	"/auth/redirect",
 }
 
-// Proxy keeps Neon Auth's signed session cookie fresh, as the SDK middleware
-// did: pages and routes can then read the session locally. Signed-out visitors
-// to app pages are sent to sign in.
 func Proxy(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 	if isWithin(path, loginPath) {

@@ -12,8 +12,6 @@ const googleModel = "gemini-3.5-flash-lite"
 type google struct{ client *genai.Client }
 
 func newGoogle(apiKey string) (google, error) {
-	// No retry options: the SDK then sends a single attempt. v1beta, like the
-	// AI SDK, rather than the SDK's default v1.
 	client, err := genai.NewClient(context.Background(), &genai.ClientConfig{
 		APIKey:      apiKey,
 		Backend:     genai.BackendGeminiAPI,

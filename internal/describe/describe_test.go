@@ -14,7 +14,6 @@ type captured struct {
 	body   map[string]any
 }
 
-// fakeTransport answers each request with the next response, recording it.
 type fakeTransport struct {
 	t         *testing.T
 	responses []fakeResponse
@@ -91,7 +90,6 @@ func TestCerebrasRequestMatchesAISDK(t *testing.T) {
 	if auth := request.header.Get("Authorization"); auth != "Bearer cerebras-key" {
 		t.Errorf("authorization = %q", auth)
 	}
-	// The body the AI SDK sent, captured from @ai-sdk/cerebras.
 	want := `{"max_completion_tokens":512,"messages":[{"content":"` + instructions + `","role":"system"},{"content":[{"text":"Describe this photograph.","type":"text"},{"image_url":{"url":"data:image/jpeg;base64,/9j/4AECAw=="},"type":"image_url"}],"role":"user"}],"model":"qwen-3.8-27b","reasoning_effort":"none"}`
 	if got := jsonOf(t, request.body); got != want {
 		t.Errorf("body\n got %s\nwant %s", got, want)
@@ -112,8 +110,6 @@ func TestGoogleRequestMatchesAISDK(t *testing.T) {
 	if key := request.header.Get("X-Goog-Api-Key"); key != "google-key" {
 		t.Errorf("api key header = %q", key)
 	}
-	// The body the AI SDK sent, captured from @ai-sdk/google, except that the
-	// Go SDK also gives the system instruction the user role.
 	want := `{"contents":[{"parts":[{"text":"Describe this photograph."},{"inlineData":{"data":"/9j/4AECAw==","mimeType":"image/jpeg"}}],"role":"user"}],"generationConfig":{"maxOutputTokens":512,"thinkingConfig":{"thinkingLevel":"MINIMAL"}},"systemInstruction":{"parts":[{"text":"` + instructions + `"}],"role":"user"}}`
 	if got := jsonOf(t, request.body); got != want {
 		t.Errorf("body\n got %s\nwant %s", got, want)
@@ -151,7 +147,7 @@ func TestLastModelFailureIsReturned(t *testing.T) {
 }
 
 func TestRejectsUnusableDescriptions(t *testing.T) {
-	long := strings.Repeat("😀", 1001) // 2002 UTF-16 code units
+	long := strings.Repeat("😀", 1001)
 	for name, content := range map[string]string{
 		"empty":    `"   "`,
 		"too long": `"` + long + `"`,

@@ -1,6 +1,3 @@
-// Package uploads manages photos uploaded straight to storage with a signed
-// URL, like lib/photos/uploads.ts: each upload has a row until it is completed,
-// cancelled or cleaned up.
 package uploads
 
 import (
@@ -18,9 +15,8 @@ import (
 )
 
 const (
-	staleAfter       = 24 * time.Hour
-	cleanupBatchSize = 100
-	// Deletions run in parallel, but within the database pool's capacity.
+	staleAfter         = 24 * time.Hour
+	cleanupBatchSize   = 100
 	cleanupParallelism = 8
 )
 
@@ -41,7 +37,6 @@ func scan(row pgx.Row) (Upload, error) {
 	return u, err
 }
 
-// Find returns the owner's upload, or ok false if there is none.
 func Find(ctx context.Context, ownerID, id string) (upload Upload, ok bool, err error) {
 	pool, err := db.Pool()
 	if err != nil {
@@ -55,8 +50,6 @@ func Find(ctx context.Context, ownerID, id string) (upload Upload, ok bool, err 
 	return upload, err == nil, err
 }
 
-// DeleteFileThenRow removes the uploaded file before the row, so a failure
-// leaves the row for the cleanup job to retry.
 func DeleteFileThenRow(ctx context.Context, upload Upload) error {
 	if err := DeleteObject(ctx, upload.ObjectKey); err != nil {
 		return err
@@ -86,7 +79,6 @@ type CleanupResult struct {
 	Failed  int `json:"failed"`
 }
 
-// CleanupStale removes up to a batch of uploads abandoned for over a day.
 func CleanupStale(ctx context.Context) (CleanupResult, error) {
 	pool, err := db.Pool()
 	if err != nil {

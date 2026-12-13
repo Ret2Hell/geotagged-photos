@@ -1,6 +1,3 @@
-// Package env reads the server configuration that Go route handlers share with
-// lib/env.ts. Go handlers read the process environment directly: Next.js does
-// not inline next.config values into them.
 package env
 
 import (
@@ -18,8 +15,6 @@ type Config struct {
 	NeonAuthCookieSecret string
 }
 
-// Load validates the configuration once per process. Validation is lazy so a
-// missing variable fails the requests that need it instead of server startup.
 var Load = sync.OnceValues(func() (Config, error) {
 	config := Config{
 		DatabaseURL:          value("DATABASE_URL"),
@@ -46,8 +41,6 @@ type StorageConfig struct {
 	Bucket          string
 }
 
-// LoadStorage validates the object storage settings, separately from Load so
-// routes that never touch storage keep working without them.
 var LoadStorage = sync.OnceValues(func() (StorageConfig, error) {
 	config := StorageConfig{
 		Endpoint:        value("AWS_ENDPOINT_URL_S3"),

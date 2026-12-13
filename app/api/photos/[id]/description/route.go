@@ -21,7 +21,6 @@ import (
 
 const MaxDuration = 30
 
-// The largest image sent to the AI models; display copies stay well under it.
 const maxDisplayBytes = 3 * 1024 * 1024
 
 const storageReadTimeout = 5 * time.Second
@@ -43,8 +42,6 @@ func POST(w http.ResponseWriter, r *http.Request) {
 		httpjson.Error(w, http.StatusNotFound, "Photo not found.")
 		return
 	}
-	// A description that is generated is saved even if the visitor leaves,
-	// so a retry finds it instead of paying for another one.
 	ctx := context.WithoutCancel(r.Context())
 	status, body, err := generate(ctx, user.ID, id)
 	if err != nil {
@@ -102,8 +99,6 @@ func generate(ctx context.Context, owner, id string) (int, any, error) {
 	return http.StatusOK, description{ID: id, Description: first}, nil
 }
 
-// readImage returns the display copy, or a message for the visitor when it
-// cannot be described.
 func readImage(ctx context.Context, key string) ([]byte, string, error) {
 	client, err := storage.Get()
 	if err != nil {
@@ -132,8 +127,6 @@ func readImage(ctx context.Context, key string) ([]byte, string, error) {
 	return image, "", nil
 }
 
-// saveFirst keeps the description that was saved first when two requests
-// race, so every visitor sees the same one.
 func saveFirst(ctx context.Context, owner, id, generated string) (string, error) {
 	pool, err := db.Pool()
 	if err != nil {
