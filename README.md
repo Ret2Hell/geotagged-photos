@@ -188,7 +188,7 @@ sequenceDiagram
 ## Performance
 
 - **50,000 locations:** the map loads photos as vector tiles from `/api/tiles/{z}/{x}/{y}`, built by PostGIS (`ST_AsMVT`) using a GiST index on a generated Web Mercator column. Below zoom 15, photos are grouped on a grid of about 50 px per tile; from zoom 15 they're sent one by one. Mapbox fetches only visible tiles and caches them; the tile URL carries a version that changes when photos are added. Images and comments are fetched only on selection.
-- **Benchmarks:** with 50,000 seeded photos, tiles return in 50–95 ms from a developer machine (1–4 ms in the database for most tiles) and the map holds 120 frames per second while flying, panning and zooming. See [docs/benchmarks/map-performance.md](docs/benchmarks/map-performance.md) for the results and how to reproduce them with `pn db:seed`, `pn bench:tiles` and `pn bench:map`.
+- **Benchmarks:** with 50,000 seeded photos, tiles return in 50–95 ms from a developer machine (1–4 ms in the database for most tiles) and the map holds 120 frames per second while flying, panning and zooming. After the move to Go, photo details serve 2.3× the requests at a p99 of 53 ms instead of 143 ms, and map tiles come from memory in about 1 ms; see [docs/benchmarks/api-go-migration.md](docs/benchmarks/api-go-migration.md). See [docs/benchmarks/map-performance.md](docs/benchmarks/map-performance.md) for the map results and how to reproduce them with `pn db:seed`, `pn bench:tiles` and `pn bench:map`.
 
 ## Known limitations
 
