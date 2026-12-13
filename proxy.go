@@ -9,10 +9,12 @@ import (
 )
 
 // Go API routes refresh the session cookie themselves (auth.ReadUser), so the
-// proxy skips them and their requests avoid a proxy round trip.
+// proxy skips them and their requests avoid a proxy round trip: the tiles,
+// and a photo's details and comments, though not its TypeScript description
+// route.
 var Config = proxy.Config{
 	Matcher: []proxy.Matcher{
-		{Source: "/((?!_next/static|_next/image|favicon.ico|api/tiles/).*)"},
+		{Source: "/((?!_next/static|_next/image|favicon.ico|api/tiles/|api/photos/[^/]+(?:/comments)?$).*)"},
 	},
 }
 

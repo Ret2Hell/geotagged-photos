@@ -157,14 +157,60 @@ func mint(ctx context.Context, config env.Config, token string) (Session, error)
 	}, nil
 }
 
-func fetchSession(ctx context.Context, config env.Config, token string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), upstreamTimeout)
+// Fresh asks Neon Auth for the session, bypassing the cookie cache, as the
+// SDK's getSession({ query: { disableCookieCache: "true" } }) does for writes.
+func Fresh(ctx context.Context, r *http.Request) (User, bool, error) {
+	config, err := env.Load()
+	if err != nil {
+		return User{}, false, fmt.Errorf("%w: %w", ErrUnavailable, err)
+	}
+	token, err := r.Cookie(SessionTokenCookie)
+	if err != nil || token.Value == "" {
+		return User{}, false, nil
+	}
+	request, cancel, err := sessionRequest(ctx, config, "?disableCookieCache=true")
+	if err != nil {
+		return User{}, false, err
+	}
 	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, config.NeonAuthBaseURL+"/get-session", nil)
+	request.Header.Set("Cookie", neonAuthCookies(r))
+	if origin := requestOrigin(r); origin != "" {
+		request.Header.Set("Origin", origin)
+	}
+	request.Header.Set("X-Neon-Auth-Proxy", "nextjs")
+	body, err := readSession(request)
+	if err != nil {
+		return User{}, false, err
+	}
+	var payload sessionPayload
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return User{}, false, fmt.Errorf("%w: invalid get-session JSON", ErrUnavailable)
+	}
+	user, ok := payload.user()
+	return user, ok, nil
+}
+
+func sessionRequest(ctx context.Context, config env.Config, query string) (*http.Request, context.CancelFunc, error) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), upstreamTimeout)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, config.NeonAuthBaseURL+"/get-session"+query, nil)
+	if err != nil {
+		cancel()
+		return nil, nil, err
+	}
+	return request, cancel, nil
+}
+
+func fetchSession(ctx context.Context, config env.Config, token string) ([]byte, error) {
+	request, cancel, err := sessionRequest(ctx, config, "")
 	if err != nil {
 		return nil, err
 	}
+	defer cancel()
 	request.Header.Set("Cookie", SessionTokenCookie+"="+token)
+	return readSession(request)
+}
+
+func readSession(request *http.Request) ([]byte, error) {
 	response, err := upstream.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
@@ -181,6 +227,29 @@ func fetchSession(ctx context.Context, config env.Config, token string) ([]byte,
 		return []byte("null"), nil
 	}
 	return body.Bytes(), nil
+}
+
+func neonAuthCookies(r *http.Request) string {
+	var cookies []string
+	for _, cookie := range r.Cookies() {
+		if strings.HasPrefix(cookie.Name, "__Secure-neon-auth") {
+			cookies = append(cookies, cookie.Name+"="+cookie.Value)
+		}
+	}
+	return strings.Join(cookies, "; ")
+}
+
+// requestOrigin is the Origin header, else the origin of the Referer, as in the
+// SDK's Next.js context.
+func requestOrigin(r *http.Request) string {
+	if origin := r.Header.Get("Origin"); origin != "" {
+		return origin
+	}
+	if referer := r.Header.Get("Referer"); referer != "" {
+		parts := strings.SplitN(referer, "/", 4)
+		return strings.Join(parts[:min(3, len(parts))], "/")
+	}
+	return ""
 }
 
 // ExpiredSessionData deletes a session_data cookie left without a token.

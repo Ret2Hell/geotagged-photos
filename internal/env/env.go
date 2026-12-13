@@ -37,6 +37,43 @@ var Load = sync.OnceValues(func() (Config, error) {
 	return config, nil
 })
 
+type StorageConfig struct {
+	Endpoint        string
+	Region          string
+	AccessKeyID     string
+	SecretAccessKey string
+	Bucket          string
+}
+
+// LoadStorage validates the object storage settings, separately from Load so
+// routes that never touch storage keep working without them.
+var LoadStorage = sync.OnceValues(func() (StorageConfig, error) {
+	config := StorageConfig{
+		Endpoint:        value("AWS_ENDPOINT_URL_S3"),
+		Region:          value("AWS_REGION"),
+		AccessKeyID:     value("AWS_ACCESS_KEY_ID"),
+		SecretAccessKey: value("AWS_SECRET_ACCESS_KEY"),
+		Bucket:          value("NEON_STORAGE_BUCKET"),
+	}
+	if err := requireURL("AWS_ENDPOINT_URL_S3", config.Endpoint, "https"); err != nil {
+		return StorageConfig{}, err
+	}
+	for name, setting := range map[string]string{
+		"AWS_REGION":            config.Region,
+		"AWS_ACCESS_KEY_ID":     config.AccessKeyID,
+		"AWS_SECRET_ACCESS_KEY": config.SecretAccessKey,
+		"NEON_STORAGE_BUCKET":   config.Bucket,
+	} {
+		if setting == "" {
+			return StorageConfig{}, fmt.Errorf("%s is required", name)
+		}
+	}
+	if len(config.Bucket) > 255 {
+		return StorageConfig{}, fmt.Errorf("NEON_STORAGE_BUCKET must be at most 255 characters")
+	}
+	return config, nil
+})
+
 func value(name string) string {
 	return strings.TrimSpace(os.Getenv(name))
 }
