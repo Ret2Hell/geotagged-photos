@@ -11,6 +11,7 @@ import (
 	"github.com/Ret2Hell/geotagged-photos/internal/db"
 	"github.com/Ret2Hell/geotagged-photos/internal/httpjson"
 	"github.com/Ret2Hell/geotagged-photos/internal/ids"
+	"github.com/Ret2Hell/geotagged-photos/internal/jstext"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -152,7 +153,7 @@ func readCommentBody(w http.ResponseWriter, r *http.Request) (string, bool) {
 	if json.Unmarshal(input["body"], &value) != nil {
 		return "", false
 	}
-	body := trimJS(value)
+	body := jstext.Trim(value)
 	length := textLength(body)
 	return body, length >= 1 && length <= 2000
 }

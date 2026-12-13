@@ -45,7 +45,7 @@ For Vercel, import the repository and configure the variables from `.env.example
 - **Backend:** Next.js Route Handlers and Server Actions; Zod validation.
 - **Data:** Neon PostgreSQL, Drizzle, managed Neon Auth, private Neon Object Storage.
 - **Map and images:** Mapbox GL JS, react-map-gl, exifr for GPS.
-- **AI:** Cerebras (`qwen-3.8-27b`) through the Vercel AI SDK, with Gemini as the fallback.
+- **AI:** Cerebras (`qwen-3.8-27b`) through its OpenAI-compatible API, with Gemini as the fallback through the Google Gen AI Go SDK.
 - **Deployment:** Vercel + Neon.
 
 ## Why Next.js and Neon?
@@ -73,19 +73,19 @@ flowchart TB
     Server --> Auth
     Server --> DB
     Server --> Storage
-    Server -->|Vercel AI SDK| Cerebras["Cerebras API"]
+    Server -->|HTTPS| Cerebras["Cerebras API"]
     Server -.->|Fallback| Gemini["Gemini API"]
 ```
 
-| Component                             | Responsibility                                                                                                                                                                        |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Web interface                         | Lets users sign in, upload photographs, select photos on the map, and read or write comments. Reads GPS, then uploads the original JPEG straight to storage with progress and cancel. |
-| Next.js backend                       | Verifies sessions, issues presigned upload URLs, turns uploads into rotated, metadata-free display copies, saves records, generates signed image URLs, and requests AI descriptions.  |
-| Neon Auth                             | Manages user accounts and sessions through managed Better Auth.                                                                                                                       |
-| Neon PostgreSQL                       | Stores photo coordinates, captions, object keys, AI descriptions, and comments. PostGIS indexes photo locations and builds the map's clustered vector tiles.                          |
-| Neon Object Storage                   | Stores the image files in a private bucket; accepts uploads and serves selected images through short-lived presigned URLs.                                                            |
-| Mapbox                                | Supplies map styles and base tiles; Mapbox GL JS renders the interactive map and loads photo tiles from the backend for the visible area.                                             |
-| Cerebras and Gemini via Vercel AI SDK | Generates image descriptions for the backend to store; Gemini answers when Cerebras fails or times out.                                                                               |
+| Component                   | Responsibility                                                                                                                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web interface               | Lets users sign in, upload photographs, select photos on the map, and read or write comments. Reads GPS, then uploads the original JPEG straight to storage with progress and cancel. |
+| Next.js backend             | Verifies sessions, issues presigned upload URLs, turns uploads into rotated, metadata-free display copies, saves records, generates signed image URLs, and requests AI descriptions.  |
+| Neon Auth                   | Manages user accounts and sessions through managed Better Auth.                                                                                                                       |
+| Neon PostgreSQL             | Stores photo coordinates, captions, object keys, AI descriptions, and comments. PostGIS indexes photo locations and builds the map's clustered vector tiles.                          |
+| Neon Object Storage         | Stores the image files in a private bucket; accepts uploads and serves selected images through short-lived presigned URLs.                                                            |
+| Mapbox                      | Supplies map styles and base tiles; Mapbox GL JS renders the interactive map and loads photo tiles from the backend for the visible area.                                             |
+| Cerebras and Gemini from Go | Generates image descriptions for the backend to store; Gemini answers when Cerebras fails or times out.                                                                               |
 
 ## Data model
 
@@ -159,7 +159,7 @@ sequenceDiagram
     Browser->>App: Reload photo tiles for the visible area
     Browser->>App: Request description for uploaded photo
     App->>App: Verify session and photo ownership
-    App->>AI: Describe stored image via Vercel AI SDK (Cerebras, then Gemini on failure)
+    App->>AI: Describe stored image from Go (Cerebras, then Gemini on failure)
     AI-->>App: Description or error
     App->>DB: Save description if generated
     App-->>Browser: Description or unavailable
