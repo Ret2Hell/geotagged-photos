@@ -28,6 +28,14 @@ local quality = new Mapping<String, Step | Group> {
         // Restrict writes to selected files, then check the whole project.
         fix = "pn exec oxlint --type-aware --type-check --fix --no-error-on-unmatched-pattern {{files}} && pn exec oxlint --type-aware --type-check"
     }
+    ["jactionlint"] {
+        glob = List(".github/workflows/*.{yml,yaml}", ".github/dependabot.{yml,yaml}")
+        batch = true
+        diagnostic_format = "sarif"
+        check = "jactionlint --format sarif {{files}}"
+        check_diff = "hk util sarif-diff -- jactionlint --format sarif {{files}}"
+        fix = "jactionlint --fix {{files}}"
+    }
     ["merge-conflict"] = Builtins.check_merge_conflict
     ["private-key"] = Builtins.detect_private_key
 }
