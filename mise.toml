@@ -49,7 +49,7 @@ run = "pn run start"
 alias = ["s"]
 
 [tasks.typecheck]
-description = "Typecheck without emitting files"
+description = "Typecheck the whole project with tsrs"
 run = "pn run typecheck"
 alias = ["t", "tc"]
 
