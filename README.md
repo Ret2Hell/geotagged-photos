@@ -2,6 +2,15 @@
 
 Upload geotagged photographs, generate descriptions with AI, explore them on a map, and discuss them through comments.
 
+## Features
+
+- **Map of every photo:** a full-screen Mapbox map that clusters photos into vector tiles built by PostGIS, smooth at 50,000 locations.
+- **Direct uploads:** drag in GPS-tagged JPEGs; the browser reads the location and uploads straight to private storage with progress and cancel.
+- **Privacy-minded processing:** the server auto-rotates each photo, strips its metadata, keeps a 2048 px display copy and deletes the original.
+- **AI descriptions:** each upload gets a description from Cerebras, with Gemini as a fallback.
+- **Discussion:** open any photo to see it full size and comment on it.
+- **Accounts:** email and password sign-in through Neon Auth; everything requires a session.
+
 ## Setup
 
 Requires [mise](https://mise.jdx.dev/), a Neon project with Auth and a **private** Object Storage bucket, and a Mapbox public token. AI descriptions are optional: set a Cerebras API key with access to `qwen-3.8-27b`, a Google Gemini API key with access to `gemini-3.5-flash-lite`, or both (Cerebras is tried first, then Gemini).
@@ -35,7 +44,7 @@ mise run dev
 
 ### Checks and deployment
 
-Run `pn run lint`, `pn run typecheck`, `pn run format:check`, and `scripts/go-check.sh` (Go vet and tests), or `hk check --all` for all of them plus gofmt. Use `mise run build` for a production build, or `mise run start` to build and serve it locally.
+Run `pn run lint` (Oxlint with type-aware rules, backed by tsrs), `pn run typecheck` (`tsrs --noEmit --fast` over the whole project), `pn run format:check`, and `scripts/go-check.sh` (Go vet and tests), or `hk check --all` for all of them plus gofmt. Use `mise run build` for a production build, or `mise run start` to build and serve it locally.
 
 For Vercel, import the repository and configure the variables from `.env.example` in the deployment environment. Apply migrations to that environment's Neon database before using the app. Add the exact deployment origin (for example, `https://your-app.vercel.app`) to Neon Auth's trusted origins and the Mapbox token's allowed URLs. Redeploy after changing environment variables. Set `CRON_SECRET` there too: `vercel.json` schedules a daily Vercel Cron job (`/api/cron/cleanup-uploads`) that removes abandoned uploads, because Neon Object Storage doesn't enforce lifecycle rules.
 
@@ -46,11 +55,16 @@ For Vercel, import the repository and configure the variables from `.env.example
 - **Data:** Neon PostgreSQL (pgx in Go, Drizzle for the schema, migrations and TypeScript), managed Neon Auth, private Neon Object Storage.
 - **Map and images:** Mapbox GL JS, react-map-gl, exifr for GPS.
 - **AI:** Cerebras (`qwen-3.8-27b`) through its OpenAI-compatible API, with Gemini as the fallback through the Google Gen AI Go SDK.
+- **Tooling:** tsrs (the Rust port of TypeScript 7) for type checking and Oxlint's type-aware rules, Oxfmt, mise tasks, hk Git hooks.
 - **Deployment:** Vercel + Neon.
 
-## Why Next.js and Neon?
+## Design decisions
 
-I chose Next.js and Neon to keep development and deployment simple within the four-hour time limit. Next.js combines the frontend and backend in one deployable application, avoiding the setup and deployment overhead of a separate FastAPI, Express, or NestJS service. Neon provides managed PostgreSQL and built-in authentication powered by Better Auth, so I don't need to host a database or manage an authentication service myself. Together, they let me focus on the application's features rather than infrastructure.
+- **One deployable application.** Next.js holds the interface and the API in a single project, so there is one build, one deployment and one set of environment variables, with no separate API service to version and host.
+- **Go where it pays off.** The hot paths (map tiles, photo details, comments) and the AI calls run as Go route handlers inside the same Next.js deployment. TypeScript stays only where its ecosystem is clearly better: Neon Auth's SDK and image processing with sharp.
+- **Managed data and auth.** Neon provides PostgreSQL with PostGIS, authentication built on Better Auth, and S3-compatible object storage from one branch, so database, accounts and files stay consistent across environments.
+- **Uploads bypass the server.** Browsers upload originals straight to private storage through presigned URLs locked to size and type; the server only processes the finished upload into a display copy.
+- **The database does the spatial work.** PostGIS clusters photos and encodes vector tiles, so the map stays fast at tens of thousands of photos without shipping every location to the browser.
 
 ## Architecture
 
@@ -187,7 +201,7 @@ sequenceDiagram
 
 ## Performance
 
-- **50,000 locations:** the map loads photos as vector tiles from `/api/tiles/{z}/{x}/{y}`, built by PostGIS (`ST_AsMVT`) using a GiST index on a generated Web Mercator column. Below zoom 15, photos are grouped on a grid of about 50 px per tile; from zoom 15 they're sent one by one. Mapbox fetches only visible tiles and caches them; the tile URL carries a version that changes when photos are added. Images and comments are fetched only on selection.
+- **Map tiles:** the map loads photos as vector tiles from `/api/tiles/{z}/{x}/{y}`, built by PostGIS (`ST_AsMVT`) using a GiST index on a generated Web Mercator column. Below zoom 15, photos are grouped on a grid of about 50 px per tile; from zoom 15 they're sent one by one. Mapbox fetches only visible tiles and caches them; the tile URL carries a version that changes when photos are added. Images and comments are fetched only on selection.
 - **Benchmarks:** with 50,000 seeded photos, tiles return in 50–95 ms from a developer machine (1–4 ms in the database for most tiles) and the map holds 120 frames per second while flying, panning and zooming. After the move to Go, photo details serve 2.3× the requests at a p99 of 53 ms instead of 143 ms, and map tiles come from memory in about 1 ms; see [docs/benchmarks/api-go-migration.md](docs/benchmarks/api-go-migration.md). See [docs/benchmarks/map-performance.md](docs/benchmarks/map-performance.md) for the map results and how to reproduce them with `pn db:seed`, `pn bench:tiles` and `pn bench:map`.
 
 ## Known limitations
@@ -196,21 +210,4 @@ sequenceDiagram
 - **Visibility:** All authenticated users can view shared photos and comments; there are no per-photo privacy controls.
 - **AI descriptions:** May be inaccurate or unavailable due to API errors, quotas, or timeouts. Generation is best-effort, without durable background jobs or automatic retries.
 - **Scale:** Designed for and benchmarked at 50,000 photos, from a single developer machine; production latency and many concurrent users are not measured. Clusters start from a grid, and neighbouring cells are merged so badges don't overlap, across tile edges too. Each tile only looks one cell beyond its edge, so a long chain of nearby clusters can occasionally be grouped differently by two neighbouring tiles. Clicking a cluster zooms in rather than listing its photos.
-- **Quality assurance:** No automated test suite or CI pipeline is configured; verification currently relies on manual checks and local lint, typecheck, and build commands.
-
-## Time estimate
-
-Original estimated budget; the implementation column summarizes completed work, not measured time per task.
-
-| Step                                     |           Minutes | Implementation                                                                                                                                                                                          |
-| ---------------------------------------- | ----------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Planning and architecture                |                50 | Defined the MVP scope, selected the stack, and described the architecture, data model, and workflow with Mermaid diagrams.                                                                              |
-| Project foundation and integrations      |                30 | Upgraded to TypeScript 7; configured Oxlint/Oxfmt, mise tools/tasks, and hk Git hooks with secret scanning. Added shadcn UI, Zod/T3 Env, the Neon/Drizzle client and migrations, and the S3 client.     |
-| Authentication                           |                25 | Integrated managed Neon Auth, email/password forms, sign-out, server-side session checks, user foreign keys, and a live password checklist.                                                             |
-| Upload and GPS extraction                |                30 | Extracted GPS with exifr, resized JPEGs in the browser, added previews and validation, and saved images privately in S3 with metadata in PostgreSQL.                                                    |
-| Map and clustering                       |                30 | Built a full-screen Mapbox Streets map with GeoJSON/WebGL clustering, automatic framing, and a floating shadcn upload Dialog that refreshes map locations.                                              |
-| Photo details and comments               |                25 | Added one-click marker/cluster browsing with Previous/Next controls, signed image URLs, a two-column details Dialog, and persistent comments with author names and timestamps.                          |
-| Gemini image descriptions                |                20 | Integrated Gemini through the Vercel AI SDK with Zod-validated structured output, ownership checks, bounded generation time, database persistence, and nonblocking progress/error feedback.             |
-| Verification and deployment fixes        |                20 | Ran lint, typecheck, formatting, and production builds; manually verified authentication, uploads, photo viewing, and comments. Fixed session prerendering and production trusted-origin configuration. |
-| Setup instructions and known limitations |                10 | Documented local setup, environment variables, migrations, Vercel deployment, and limitations, including the lack of automated tests and CI.                                                            |
-| **Total**                                | **240 (4 hours)** |                                                                                                                                                                                                         |
+- **Testing:** Go unit tests cover shared helpers and the AI description clients, and CI runs lint, formatting, typecheck and a production build on every push and pull request. There are no frontend or end-to-end tests yet, so the interface is verified manually.
